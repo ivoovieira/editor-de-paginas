@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Editor de Páginas</title>
+<meta name="description" content="Editor visual HTML, CSS e JS que roda no navegador, offline e no GitHub Pages.">
+<meta name="theme-color" content="#034694">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="css/editor.css">
+</head>
+<body>
+<header id="topbar">
+  <div class="brand"><span class="logo-dot"></span><strong>Editor de Páginas</strong><span class="version">v0.1.0</span></div>
+  <label class="file-picker">Arquivo
+    <select id="fileSelect" aria-label="Arquivo HTML em edição"></select>
+  </label>
+  <button id="newFileBtn" type="button">+ Arquivo</button>
+  <span id="saveStatus" role="status">Salvo neste navegador</span>
+  <span class="spacer"></span>
+  <button id="importBtn" type="button">Importar HTML</button>
+  <button id="exportBtn" type="button">Exportar</button>
+  <button id="previewBtn" type="button" class="primary">Pré-visualizar</button>
+</header>
+
+<div id="updateBar" hidden>Há uma versão nova do editor. <button id="updateBtn" type="button">Atualizar agora</button></div>
+
+<main id="workspace">
+  <section id="canvasWrap" aria-label="Página em edição">
+    <div id="canvas"></div>
+  </section>
+  <aside id="panel" aria-label="Painel de opções">
+    <div id="panelContent"></div>
+  </aside>
+</main>
+
+<div id="preview" hidden>
+  <div id="previewBar">
+    <strong id="previewTitle">Pré-visualização</strong>
+    <span class="spacer"></span>
+    <button id="closePreviewBtn" type="button" class="primary">Continuar editando</button>
+  </div>
+  <div id="previewBody"></div>
+</div>
+
+<dialog id="importDialog">
+  <form method="dialog">
+    <h2>Importar HTML</h2>
+    <p>Cole o HTML da página. Títulos, textos, imagens e botões viram módulos editáveis no arquivo atual.</p>
+    <textarea id="importText" rows="12" placeholder="<h1>Olá</h1><p>Texto…</p>"></textarea>
+    <div class="dialog-actions">
+      <button value="cancel" type="submit">Cancelar</button>
+      <button id="doImportBtn" value="default" type="button" class="primary">Importar</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="exportDialog">
+  <form method="dialog">
+    <h2>Exportar projeto</h2>
+    <p>Baixe a pasta do site em ZIP ou arquivo por arquivo. Os HTML compartilham <code>style.css</code> e <code>script.js</code>.</p>
+    <div id="exportList"></div>
+    <div class="dialog-actions">
+      <button value="cancel" type="submit">Fechar</button>
+      <button id="downloadZipBtn" type="button" class="primary">Baixar ZIP do projeto</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" hidden></div>
+<script src="js/editor.js"></script>
+</body>
+</html>
