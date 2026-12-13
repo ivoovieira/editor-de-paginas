@@ -120,7 +120,7 @@ function styleFields(o,kind){
  +(kind==="section"?"":field("Cor de fundo (opcional)",`<input type="color" id="sBg" value="${esc(o.bg||"#ffffff")}">`)
    +`<button id="sBgClear" type="button">Sem fundo</button>`)
  +((kind==="row"||kind==="col")?field("Alinhamento do conteúdo",
-   `<select id="sAlign">${[["left","Esquerda"],["center","Centro"],["right","Direita"]].map(([v,a])=>`<option value="${v}" ${(o.align||"left")===v?"selected":""}>${a}</option>`).join("")}</select>`):"")}
+   `<select id="sAlign">${["left","center","right"].map(a=>`<option ${(o.align||"left")===a?"selected":""}>${a}</option>`).join("")}</select>`):"")}
 function bindStyleFields(o,kind){
  const on=(id,fn)=>{const el=$("#"+id);if(el)el.onchange=e=>{snapshot();fn(e.target.value);render()}};
  const numOrEmpty=v=>v===""?"":+v;
@@ -347,8 +347,8 @@ function renderSettings(p){
   ${["title","text","button"].includes(m.type)?field("Texto",`<input id="fText" value="${esc(m.text||"")}">`):""}
   ${field("Tamanho da fonte (px)",`<input type="number" id="fFont" value="${m.fontSize||16}" min="10" max="96">`)}
   ${field("Cor do texto",`<input type="color" id="fColor" value="${esc(m.color||"#17202b")}">`)}
-  ${field("Alinhamento",`<select id="fAlign">${[["left","Esquerda"],["center","Centro"],["right","Direita"]].map(([v,a])=>
-    `<option value="${v}" ${m.align===v?"selected":""}>${a}</option>`).join("")}</select>`)}
+  ${field("Alinhamento",`<select id="fAlign">${["left","center","right"].map(a=>
+    `<option ${m.align===a?"selected":""}>${a}</option>`).join("")}</select>`)}
   ${extra}
   ${styleFields(m,"module")}
   <div class="panel-actions"><button id="fCode" type="button">&lt;/&gt; Ver no código</button></div>`;
