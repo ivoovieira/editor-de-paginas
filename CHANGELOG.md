@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.5 — canvas acompanha o conteúdo
+
+- Com seções na página, o canvas branco agora termina logo abaixo do conteúdo, com um respiro abaixo da linha "+ Seção", em vez de esticar até quase o fim da tela deixando um vão vazio embaixo. O fundo cinza do editor aparece embaixo e a página cresce para baixo conforme novas seções entram. A tela inicial vazia continua centralizada como na v0.1.4.
+
 ## 0.1.4 — estado inicial centralizado
 
 - Página vazia: o retângulo tracejado "Criar a primeira seção" e a linha "Começar com: Cabeçalho com menu / Rodapé" agora ficam centralizados juntos, na horizontal e na vertical, dentro do canvas — antes ficavam na parte de cima com um vazio grande embaixo.

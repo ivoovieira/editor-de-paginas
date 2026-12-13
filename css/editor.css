@@ -124,3 +124,6 @@ button:disabled:hover{border-color:var(--line)}
 #canvas:has(>.blank){flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:24px 16px}
 .blank{margin:0;width:min(560px,100%)}
 .preset-row{margin:18px 0 0}
+
+/* v0.1.5: com conteúdo, o canvas acompanha a página (sem vão branco embaixo) */
+#canvas:not(:has(>.blank)){min-height:0;padding-bottom:10px}
