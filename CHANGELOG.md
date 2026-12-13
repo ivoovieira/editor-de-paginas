@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.3 — logo fácil e presets minimalistas
+
+- Cabeçalho e rodapé pré-formatados mais minimalistas: menos altura e padding, menu mais leve e enxuto, rodapé discreto em uma linha quando cabe.
+- Módulo de logo de verdade onde ficava "Minha marca": clicar abre enviar imagem do computador/celular, colar URL, trocar, remover e voltar ao texto, com altura/largura e texto alternativo. Projetos já salvos com o texto da marca viram logo clicável automaticamente.
+- Logo enviada sobrevive ao autosave local, é reduzida quando grande para não estourar o salvamento e entra no ZIP exportado como asset em `assets/`, referenciado no HTML.
+
 ## 0.1.2 — tela inicial limpa
 
 - Removido o painel lateral "Como funciona" da tela inicial; sem seleção, o canvas ocupa a largura toda e o painel só aparece ao adicionar ou ajustar um nível.
