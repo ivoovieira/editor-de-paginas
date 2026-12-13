@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2 — tela inicial limpa
+
+- Removido o painel lateral "Como funciona" da tela inicial; sem seleção, o canvas ocupa a largura toda e o painel só aparece ao adicionar ou ajustar um nível.
+- Cabeçalho com menu e Rodapé pré-formatados, discretos ao lado do criar seção: um clique cria a seção azul montada e editável.
+- Estado vazio sem duplicidade: só o retângulo tracejado central com + e "Criar a primeira seção", sem texto explicativo e sem o botão "+ Seção" repetido embaixo. Com seções na página, o "+ Seção" continua no fluxo normal.
+
 ## 0.1.1 — correções do primeiro teste no Pages
 
 - Arquivos: botão + pequeno para adicionar, excluir arquivo atual com confirmação e renomear, sem excluir o último arquivo nem o `index.html`.

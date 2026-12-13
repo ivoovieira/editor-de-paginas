@@ -1,4 +1,4 @@
-const CACHE = "editor-de-paginas-v0.1.1";
+const CACHE = "editor-de-paginas-v0.1.2";
 const ASSETS = ["./", "index.html", "css/editor.css", "js/editor.js", "manifest.webmanifest", "icon.svg"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
