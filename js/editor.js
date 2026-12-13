@@ -1,5 +1,5 @@
 "use strict";
-/* Editor de Páginas v0.1.3 — editor visual HTML/CSS/JS, sem build.
+/* Editor de Páginas v0.1.4 — editor visual HTML/CSS/JS, sem build.
    Hierarquia: Seção azul > Linha verde (colunas) > Módulo preto. */
 const $=s=>document.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9);

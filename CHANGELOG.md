@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.4 — estado inicial centralizado
+
+- Página vazia: o retângulo tracejado "Criar a primeira seção" e a linha "Começar com: Cabeçalho com menu / Rodapé" agora ficam centralizados juntos, na horizontal e na vertical, dentro do canvas — antes ficavam na parte de cima com um vazio grande embaixo.
+
 ## 0.1.3 — logo fácil e presets minimalistas
 
 - Cabeçalho e rodapé pré-formatados mais minimalistas: menos altura e padding, menu mais leve e enxuto, rodapé discreto em uma linha quando cabe.
