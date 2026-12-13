@@ -1,27 +1,27 @@
 "use strict";
-/* Editor de Páginas v0.1.0 — editor visual HTML/CSS/JS, sem build.
+/* Editor de Páginas v0.1.1 — editor visual HTML/CSS/JS, sem build.
    Hierarquia: Seção azul > Linha verde (colunas) > Módulo preto. */
 const $=s=>document.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 function mod(type,extra={}){return Object.assign({id:uid(),type,text:"",fontSize:16,color:"#17202b",align:"left"},extra)}
-function headerSection(){return{id:uid(),bg:"#034694",padY:14,rows:[{id:uid(),cols:[
+function headerSection(){return{id:uid(),name:"Cabeçalho",bg:"#034694",padY:14,rows:[{id:uid(),cols:[
  {id:uid(),modules:[mod("text",{text:"Minha marca",fontSize:22,color:"#ffffff"})]},
  {id:uid(),modules:[mod("menu",{items:[{label:"Início",href:"index.html"},{label:"Serviços",href:"servicos.html"},{label:"Sobre",href:"#sobre"},{label:"Contato",href:"#contato"}],gap:24,fontSize:16,color:"#ffffff"})]}
 ]}]}}
-function footerSection(){return{id:uid(),bg:"#034694",padY:22,rows:[{id:uid(),cols:[{id:uid(),modules:[
+function footerSection(){return{id:uid(),name:"Rodapé",bg:"#034694",padY:22,rows:[{id:uid(),cols:[{id:uid(),modules:[
  mod("text",{text:"Minha marca — © 2026",color:"#ffffff",align:"center"})]}]}]}}
 function defaultProject(){return{current:"index.html",files:{
  "index.html":{title:"Início",sections:[headerSection(),
-  {id:uid(),bg:"#ffffff",padY:48,rows:[{id:uid(),cols:[{id:uid(),modules:[
+  {id:uid(),name:"Início",bg:"#ffffff",padY:48,rows:[{id:uid(),cols:[{id:uid(),modules:[
     mod("title",{text:"Bem-vindo",fontSize:40}),
     mod("text",{text:"Clique neste texto para editar. Use o + dentro de cada nível: azul cria linha, verde escolhe colunas, preto adiciona ferramenta."}),
     mod("button",{text:"Ver serviços",href:"servicos.html"})
   ]}]}]},
   footerSection()]},
  "servicos.html":{title:"Serviços",sections:[headerSection(),
-  {id:uid(),bg:"#ffffff",padY:48,rows:[{id:uid(),cols:[{id:uid(),modules:[
+  {id:uid(),name:"Serviços",bg:"#ffffff",padY:48,rows:[{id:uid(),cols:[{id:uid(),modules:[
     mod("title",{text:"Serviços",fontSize:36}),
     mod("accordion",{items:[{title:"Serviço 1",body:"Descrição do serviço."},{title:"Serviço 2",body:"Outra descrição."}]})
   ]}]}]},
@@ -31,16 +31,36 @@ function defaultProject(){return{current:"index.html",files:{
 let project;
 try{project=JSON.parse(localStorage.getItem("editor-de-paginas:v1"))||defaultProject()}
 catch{project=defaultProject()}
+function normalizeHref(href){
+ const h=String(href??"").trim();if(!h)return"#";
+ if(/^(#|\/|\.\/|\.\.\/|mailto:|tel:|https?:\/\/)/i.test(h))return h;
+ if(/\.html($|[#?])/i.test(h))return h;
+ if(/^[a-z0-9-]+(\.[a-z0-9-]+)+([/?#].*)?$/i.test(h))return"https://"+h;
+ return h}
+function sectionName(s,i){return s.name||("Seção "+(i+1))}
+function normalizeProject(){Object.values(project.files||{}).forEach(f=>{
+ (f.sections||[]).forEach((s,i)=>{if(!s.name)s.name="Seção "+(i+1)})});
+ if(!project.files[project.current])project.current=Object.keys(project.files)[0]}
+normalizeProject();
 let selected=null; // {kind:'section'|'row'|'col'|'module', id}
 let panelMode={kind:"help"}; // help | addRow{sectionId} | addModule{colId} | settings
-let undoStack=[];
+let undoStack=[];let redoStack=[];
 
 const file=()=>project.files[project.current];
 function save(){localStorage.setItem("editor-de-paginas:v1",JSON.stringify(project));
  $("#saveStatus").textContent="Salvo neste navegador · "+new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}
-function snapshot(){undoStack.push(JSON.stringify(project));if(undoStack.length>40)undoStack.shift()}
+function snapshot(){undoStack.push(JSON.stringify(project));if(undoStack.length>40)undoStack.shift();
+ redoStack=[];updateHistoryButtons()}
+function updateHistoryButtons(){const u=$("#undoBtnTop"),r=$("#redoBtnTop");
+ if(u)u.disabled=!undoStack.length;if(r)r.disabled=!redoStack.length}
+function doUndo(){const s=undoStack.pop();if(!s)return;
+ redoStack.push(JSON.stringify(project));project=JSON.parse(s);
+ selected=null;panelMode={kind:"help"};render();updateHistoryButtons();toast("Desfeito.")}
+function doRedo(){const s=redoStack.pop();if(!s)return;
+ undoStack.push(JSON.stringify(project));project=JSON.parse(s);
+ selected=null;panelMode={kind:"help"};render();updateHistoryButtons();toast("Refeito.")}
 function toast(msg,undo){const t=$("#toast");t.innerHTML=esc(msg)+(undo?' <button id="undoBtn">Desfazer</button>':"");t.hidden=false;
- if(undo)$("#undoBtn").onclick=()=>{const s=undoStack.pop();if(s){project=JSON.parse(s);selected=null;render()}t.hidden=true};
+ if(undo)$("#undoBtn").onclick=()=>{t.hidden=true;doUndo()};
  clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,6000)}
 
 /* ---------- busca na árvore ---------- */
@@ -50,12 +70,61 @@ function findCol(id){for(const s of file().sections)for(const r of s.rows){const
 function findModule(id){for(const s of file().sections)for(const r of s.rows)for(const c of r.cols){
  const i=c.modules.findIndex(m=>m.id===id);if(i>=0)return{section:s,row:r,col:c,module:c.modules[i],index:i}}return{}}
 
+/* ---------- ajustes de caixa (todos os níveis) ---------- */
+function boxStyle(o,kind){
+ const d={section:{w:100,maxW:"",minH:0,margin:0,padding:null},
+  row:{w:92,maxW:1100,minH:0,margin:0,padding:0},
+  col:{w:"",maxW:"",minH:0,margin:0,padding:6},
+  module:{w:"",maxW:"",minH:0,margin:0,padding:0}}[kind]||{};
+ const v=(k,def)=>o[k]===undefined||o[k]===""?def:o[k];
+ const parts=[];
+ const w=v("width",d.w); if(w!==""&&w!==null)parts.push(`width:${w}%`);
+ const mw=v("maxWidth",d.maxW); if(mw!==""&&mw!==null&&+mw>0)parts.push(`max-width:${mw}px`);
+ const mh=v("minHeight",d.minH); if(+mh>0)parts.push(`min-height:${mh}px`);
+ const mg=v("margin",d.margin);
+ if(kind==="section"||kind==="row")parts.push(`margin:${mg||0}px auto`);
+ else if(+mg)parts.push(`margin:${mg}px`);
+ const pd=kind==="section"?(o.padding!==undefined?o.padding:(o.padY??32)):v("padding",d.padding);
+ if(pd!==null&&pd!==undefined)parts.push(kind==="section"?`padding:${pd}px 0`:`padding:${pd}px`);
+ if(+o.borderWidth>0)parts.push(`border:${o.borderWidth}px solid ${esc(o.borderColor||"#d8dee8")}`);
+ if(+o.borderRadius>0)parts.push(`border-radius:${o.borderRadius}px`);
+ if(o.bg&&kind!=="section")parts.push(`background:${esc(o.bg)}`);
+ if(o.align&&(kind==="row"||kind==="col"))parts.push(`text-align:${o.align}`);
+ return parts.join(";")}
+function styleFields(o,kind){
+ const num=(id,label,val,min,max)=>field(label,`<input type="number" id="${id}" value="${val??""}" min="${min}" max="${max}" placeholder="padrão">`);
+ return `<h3 class="panel-sub">Tamanho e espaçamento</h3>`
+ +num("sWidth","Largura (%)",o.width,10,100)
+ +num("sMaxWidth","Largura máxima (px)",o.maxWidth,0,2400)
+ +num("sMinHeight","Altura mínima (px)",o.minHeight,0,1200)
+ +num("sMargin","Margem (px)",o.margin,0,240)
+ +num("sPadding",kind==="section"?"Padding vertical (px)":"Padding (px)",kind==="section"?(o.padding??o.padY):o.padding,0,240)
+ +`<h3 class="panel-sub">Borda e fundo</h3>`
+ +num("sBorderWidth","Largura da borda (px)",o.borderWidth,0,24)
+ +field("Cor da borda",`<input type="color" id="sBorderColor" value="${esc(o.borderColor||"#d8dee8")}">`)
+ +num("sBorderRadius","Raio dos cantos (px)",o.borderRadius,0,120)
+ +(kind==="section"?"":field("Cor de fundo (opcional)",`<input type="color" id="sBg" value="${esc(o.bg||"#ffffff")}">`)
+   +`<button id="sBgClear" type="button">Sem fundo</button>`)
+ +((kind==="row"||kind==="col")?field("Alinhamento do conteúdo",
+   `<select id="sAlign">${["left","center","right"].map(a=>`<option ${(o.align||"left")===a?"selected":""}>${a}</option>`).join("")}</select>`):"")}
+function bindStyleFields(o,kind){
+ const on=(id,fn)=>{const el=$("#"+id);if(el)el.onchange=e=>{snapshot();fn(e.target.value);render()}};
+ const numOrEmpty=v=>v===""?"":+v;
+ on("sWidth",v=>o.width=numOrEmpty(v));on("sMaxWidth",v=>o.maxWidth=numOrEmpty(v));
+ on("sMinHeight",v=>o.minHeight=numOrEmpty(v));on("sMargin",v=>o.margin=numOrEmpty(v));
+ on("sPadding",v=>{o.padding=numOrEmpty(v);if(kind==="section"&&v!=="")o.padY=+v});
+ on("sBorderWidth",v=>o.borderWidth=numOrEmpty(v));on("sBorderColor",v=>o.borderColor=v);
+ on("sBorderRadius",v=>o.borderRadius=numOrEmpty(v));on("sBg",v=>o.bg=v);
+ on("sAlign",v=>o.align=v);
+ const clear=$("#sBgClear");if(clear)clear.onclick=()=>{snapshot();o.bg="";render()}}
+
 /* ---------- render do canvas ---------- */
 function bar(kind,id,label,color){
  return `<div class="bar ${color}" data-bar="${kind}:${id}">
   <button data-act="up" title="Mover para cima">↑</button>
   <button data-act="down" title="Mover para baixo">↓</button>
   <button data-act="settings" title="Ajustes de ${label}">⚙</button>
+  <button data-act="code" title="Ver no código">&lt;/&gt;</button>
   <button data-act="dup" title="Duplicar">⧉</button>
   <button data-act="del" title="Apagar ${label}">✕</button></div>`}
 function moduleHTML(m,editing){
@@ -65,9 +134,9 @@ function moduleHTML(m,editing){
   case "title":return `<h2 ${ed} data-text style="${st};margin:.2em 0">${esc(m.text)}</h2>`;
   case "text":return `<p ${ed} data-text style="${st};line-height:1.55">${esc(m.text)}</p>`;
   case "image":return `<img class="img-module" src="${esc(m.src||"https://placehold.co/800x450/e8eef6/034694?text=Imagem")}" alt="${esc(m.alt||"")}">`;
-  case "button":return `<a class="btn-module" href="${esc(m.href||"#")}" style="font-size:${m.fontSize||16}px">${esc(m.text||"Botão")}</a>`;
-  case "menu":return `<nav class="menu-module" style="gap:${m.gap||24}px">${(m.items||[]).map(i=>
-    `<a href="${esc(i.href)}" style="font-size:${m.fontSize||16}px;color:${esc(m.color||"#17202b")}">${esc(i.label)}</a>`).join("")}</nav>`;
+  case "button":return `<div style="text-align:${m.align||"left"}"><a class="btn-module" href="${esc(normalizeHref(m.href||"#"))}" style="font-size:${m.fontSize||16}px">${esc(m.text||"Botão")}</a></div>`;
+  case "menu":return `<nav class="menu-module" style="gap:${m.gap||24}px;justify-content:${m.align==="left"?"flex-start":m.align==="center"?"center":"flex-end"}">${(m.items||[]).map(i=>
+    `<a href="${esc(normalizeHref(i.href))}" style="font-size:${m.fontSize||16}px;color:${esc(m.color||"#17202b")}">${esc(i.label)}</a>`).join("")}</nav>`;
   case "accordion":return (m.items||[]).map((i,idx)=>`<div class="accordion-item">
     <button type="button" data-acc="${idx}">${esc(i.title)}</button>
     <div class="accordion-body" ${idx?"hidden":""}>${esc(i.body)}</div></div>`).join("");
@@ -79,14 +148,14 @@ function render(){
  const secs=file().sections;
  $("#canvas").innerHTML=(secs.length?secs.map(s=>`
   <section class="ed-section ${selected?.id===s.id?"selected":""}" data-kind="section" data-id="${s.id}"
-    style="background:${esc(s.bg)};padding:${s.padY||32}px 0">
+    style="background:${esc(s.bg)};${boxStyle(s,"section")}">
    ${bar("section",s.id,"seção","blue")}
    ${s.rows.length?s.rows.map(r=>`
-    <div class="ed-row ${selected?.id===r.id?"selected":""}" data-kind="row" data-id="${r.id}">
+    <div class="ed-row ${selected?.id===r.id?"selected":""}" data-kind="row" data-id="${r.id}" style="${boxStyle(r,"row")}">
      ${bar("row",r.id,"linha","green")}
      <div class="ed-cols">${r.cols.map(c=>`
-      <div class="ed-col ${selected?.id===c.id?"selected":""}" data-kind="col" data-id="${c.id}">
-       ${c.modules.map(m=>`<div class="ed-module ${selected?.id===m.id?"selected":""}" data-kind="module" data-id="${m.id}">
+      <div class="ed-col ${selected?.id===c.id?"selected":""}" data-kind="col" data-id="${c.id}" style="${boxStyle(c,"col")}">
+       ${c.modules.map(m=>`<div class="ed-module ${selected?.id===m.id?"selected":""}" data-kind="module" data-id="${m.id}" style="${boxStyle(m,"module")}">
          ${bar("module",m.id,"módulo","dark")}${moduleHTML(m,true)}</div>`).join("")}
        <div class="add-module" data-add-module="${c.id}">+ Adicionar módulo</div>
       </div>`).join("")}</div>
@@ -96,7 +165,7 @@ function render(){
   :`<div class="blank" id="blankAdd"><div class="plus">+</div><strong>Criar a primeira seção</strong>
      <p>Seção azul de largura total. Dentro dela, a linha verde com as colunas.</p></div>`)
   +`<button class="add-section" id="addSectionBtn" type="button">+ Seção</button>`;
- bindCanvas();renderPanel();save();
+ bindCanvas();renderPanel();renderOutline();save();updateHistoryButtons();
 }
 function bindCanvas(){
  $("#addSectionBtn").onclick=addSection;
@@ -107,24 +176,41 @@ function bindCanvas(){
    panelMode={kind:"addModule",colId:el.dataset.addModule};renderPanel()});
  document.querySelectorAll("[data-kind]").forEach(el=>el.addEventListener("click",e=>{
    if(e.target.closest(".bar")||e.target.closest("[data-add-module]")||e.target.closest("[data-add-row]"))return;
-   e.stopPropagation();selected={kind:el.dataset.kind,id:el.dataset.id};panelMode={kind:"settings"};render()}));
+   e.stopPropagation();
+   if(e.target.closest("[data-text]")){
+     /* editar no lugar: seleciona sem re-renderizar, para não perder o foco/cursor */
+     const modEl=e.target.closest("[data-kind=module]");
+     selected={kind:"module",id:modEl.dataset.id};panelMode={kind:"settings"};
+     document.querySelectorAll(".selected").forEach(x=>x.classList.remove("selected"));
+     modEl.classList.add("selected");renderPanel();renderOutline();return}
+   selected={kind:el.dataset.kind,id:el.dataset.id};panelMode={kind:"settings"};render()}));
  document.querySelectorAll("[data-bar]").forEach(b=>b.addEventListener("click",e=>{
    const act=e.target.dataset.act;if(!act)return;e.stopPropagation();
    const[kind,id]=b.dataset.bar.split(":");barAction(kind,id,act)}));
  document.querySelectorAll("[data-text]").forEach(el=>{
+   el.title="Clique para editar o texto";
+   el.addEventListener("focus",()=>{el._before=el.textContent;el._undo=JSON.stringify(project)});
+   el.addEventListener("input",()=>{const id=el.closest("[data-kind=module]").dataset.id;
+     const{module}=findModule(id);if(!module)return;module.text=el.textContent;
+     const f=$("#fText");if(f&&selected?.id===id)f.value=el.textContent;save()});
+   el.addEventListener("keydown",e=>{if(e.key==="Enter"&&el.tagName!=="P"){e.preventDefault();el.blur()}});
    el.addEventListener("blur",()=>{const id=el.closest("[data-kind=module]").dataset.id;
-     const{module}=findModule(id);if(module&&module.text!==el.textContent){snapshot();module.text=el.textContent.trim();save()}})});
+     const{module}=findModule(id);if(!module)return;
+     if(el._before!==undefined&&el._before!==el.textContent){
+       undoStack.push(el._undo||JSON.stringify(project));redoStack=[];updateHistoryButtons();}
+     module.text=el.textContent.trim();el.textContent=module.text;save();renderOutline()})});
  document.querySelectorAll("#canvas a").forEach(a=>a.addEventListener("click",e=>e.preventDefault()));
  document.querySelectorAll("#canvas [data-acc]").forEach(b=>b.onclick=()=>{
    const body=b.nextElementSibling;body.hidden=!body.hidden});
 }
-function addSection(){snapshot();const s={id:uid(),bg:"#ffffff",padY:40,rows:[]};
+function addSection(){snapshot();const s={id:uid(),name:"Seção "+(file().sections.length+1),bg:"#ffffff",padY:40,rows:[]};
  file().sections.push(s);selected={kind:"section",id:s.id};panelMode={kind:"addRow",sectionId:s.id};render();
  toast("Seção azul criada. Agora escolha as colunas da linha verde.")}
 function clone(o){const c=JSON.parse(JSON.stringify(o));
  (function re(x){if(x&&typeof x==="object"){if(x.id)x.id=uid();Object.values(x).forEach(re)}})(c);return c}
 function barAction(kind,id,act){
  if(act==="settings"){selected={kind,id};panelMode={kind:"settings"};render();return}
+ if(act==="code"){selected={kind,id};openCode(kind,id);return}
  snapshot();
  const list=kind==="section"?file().sections:kind==="row"?findRow(id).section.rows:findColOfModule(id);
  const i=list.findIndex(x=>x.id===id);if(i<0)return;
@@ -178,14 +264,24 @@ function renderSettings(p){
  const{kind,id}=selected;
  if(kind==="section"){const s=findSection(id);if(!s)return;
   p.innerHTML=`<h2>Seção azul</h2>
+   ${field("Nome da seção",`<input id="fName" value="${esc(sectionName(s,file().sections.indexOf(s)))}" placeholder="Ex.: Cabeçalho">`)}
    ${field("Cor de fundo",`<input type="color" id="fBg" value="${esc(s.bg)}">`)}
-   ${field("Altura / espaçamento vertical (px)",`<input type="number" id="fPad" value="${s.padY||32}" min="0" max="240">`)}
-   <button id="fAddRow" type="button">+ Adicionar linha verde</button>`;
+   ${styleFields(s,"section")}
+   <div class="panel-actions"><button id="fAddRow" type="button">+ Adicionar linha verde</button>
+   <button id="fCode" type="button">&lt;/&gt; Ver no código</button></div>`;
+  $("#fName").onchange=e=>{snapshot();s.name=e.target.value.trim()||s.name;render()};
+  $("#fCode").onclick=()=>openCode("section",id);
   $("#fBg").oninput=e=>{s.bg=e.target.value;render()};
-  $("#fPad").onchange=e=>{snapshot();s.padY=+e.target.value||0;render()};
+  bindStyleFields(s,"section");
   $("#fAddRow").onclick=()=>{panelMode={kind:"addRow",sectionId:id};renderPanel()};return}
- if(kind==="row"||kind==="col"){p.innerHTML=`<h2>${kind==="row"?"Linha verde":"Coluna"}</h2>
-   <p>Use o + dentro da coluna para adicionar a ferramenta preta.</p>`;return}
+ if(kind==="row"||kind==="col"){
+  const obj=kind==="row"?findRow(id).row:findCol(id).col;if(!obj)return;
+  p.innerHTML=`<h2>${kind==="row"?"Linha verde":"Coluna"}</h2>
+   <p>${kind==="row"?"A linha define a área interna e as colunas.":"Use o + dentro da coluna para adicionar a ferramenta preta."}</p>
+   ${styleFields(obj,kind)}
+   <div class="panel-actions"><button id="fCode" type="button">&lt;/&gt; Ver no código</button></div>`;
+  bindStyleFields(obj,kind);
+  $("#fCode").onclick=()=>openCode(kind,id);return}
  const{module:m}=findModule(id);if(!m)return;
  let extra="";
  if(m.type==="image")extra=field("URL da imagem",`<input id="fSrc" value="${esc(m.src||"")}" placeholder="https://…">`)
@@ -200,13 +296,16 @@ function renderSettings(p){
   ${field("Cor do texto",`<input type="color" id="fColor" value="${esc(m.color||"#17202b")}">`)}
   ${field("Alinhamento",`<select id="fAlign">${["left","center","right"].map(a=>
     `<option ${m.align===a?"selected":""}>${a}</option>`).join("")}</select>`)}
-  ${extra}`;
+  ${extra}
+  ${styleFields(m,"module")}
+  <div class="panel-actions"><button id="fCode" type="button">&lt;/&gt; Ver no código</button></div>`;
+ $("#fCode").onclick=()=>openCode("module",id);bindStyleFields(m,"module");
  const on=(sel,fn)=>{const el=$(sel);if(el)el.onchange=e=>{snapshot();fn(e.target.value);render()}};
  on("#fText",v=>m.text=v);on("#fFont",v=>m.fontSize=+v||16);on("#fColor",v=>m.color=v);
  on("#fAlign",v=>m.align=v);on("#fSrc",v=>m.src=v);on("#fAlt",v=>m.alt=v);
- on("#fHref",v=>m.href=v);on("#fGap",v=>m.gap=+v||0);
+ on("#fHref",v=>m.href=normalizeHref(v));on("#fGap",v=>m.gap=+v||0);
  on("#fItems",v=>m.items=v.split("\n").filter(Boolean).map(l=>{const[a,b]=l.split("|");
-   return{label:(a||"").trim(),href:(b||"#").trim()}}));
+   return{label:(a||"").trim(),href:normalizeHref((b||"#").trim())}}));
  on("#fAcc",v=>m.items=v.split("\n").filter(Boolean).map(l=>{const[a,b]=l.split("|");
    return{title:(a||"").trim(),body:(b||"").trim()}}));
 }
@@ -220,19 +319,97 @@ $("#newFileBtn").onclick=()=>{const name=prompt("Nome do arquivo HTML novo:", "s
  snapshot();project.files[final]={title:final.replace(".html",""),sections:[headerSection(),footerSection()]};
  project.current=final;render();toast("Arquivo "+final+" criado com cabeçalho e rodapé.")};
 
+$("#deleteFileBtn").onclick=()=>{
+ const names=Object.keys(project.files);
+ if(names.length<=1){toast("Não dá para excluir o único arquivo do projeto.");return}
+ if(project.current==="index.html"){toast("O index.html é a página inicial e não pode ser excluído, para não quebrar a navegação.");return}
+ if(!confirm("Excluir o arquivo "+project.current+"? Dá para desfazer logo depois."))return;
+ snapshot();const gone=project.current;delete project.files[gone];
+ project.current=project.files["index.html"]?"index.html":Object.keys(project.files)[0];
+ selected=null;panelMode={kind:"help"};render();toast("Arquivo "+gone+" excluído.",true)};
+$("#renameFileBtn").onclick=()=>{
+ if(project.current==="index.html"){toast("O index.html mantém esse nome, é a página inicial do site.");return}
+ const name=prompt("Novo nome do arquivo:",project.current);if(!name)return;
+ const clean=name.trim().toLowerCase().replace(/\s+/g,"-");
+ const final=clean.endsWith(".html")?clean:clean+".html";
+ if(final===project.current)return;
+ if(project.files[final]){toast("Esse arquivo já existe.");return}
+ snapshot();const old=project.current;
+ project.files[final]=project.files[old];delete project.files[old];project.current=final;
+ Object.values(project.files).forEach(f=>f.sections.forEach(s=>s.rows.forEach(r=>r.cols.forEach(c=>
+  c.modules.forEach(m=>{if(m.href===old)m.href=final;
+   (m.items||[]).forEach(i=>{if(i.href===old)i.href=final})}))))) ;
+ render();toast("Arquivo renomeado para "+final+", links atualizados.")};
+
+/* ---------- outline ---------- */
+const MODULE_LABEL={title:"Título",text:"Texto",image:"Imagem",button:"Botão",menu:"Menu",accordion:"Sanfona",separator:"Separador"};
+function outlineItem(kind,id,color,label,sub){
+ return `<button type="button" class="outline-item ${selected?.id===id?"selected":""}" data-outline="${kind}:${id}">
+  <span class="outline-dot" style="background:${color}"></span><span>${esc(label)}${sub?` <small>${esc(sub)}</small>`:""}</span></button>`}
+function renderOutline(){
+ const tree=$("#outlineTree");if(!tree)return;
+ tree.innerHTML=`<p style="color:#5a6b7d;font-size:13px;margin:0 0 8px">${esc(project.current)} — arquitetura do projeto</p>`+
+  file().sections.map((s,si)=>outlineItem("section",s.id,"#034694","Seção: "+sectionName(s,si))+
+   `<div class="outline-children">`+s.rows.map((r,ri)=>
+    outlineItem("row",r.id,"#2e9e5b","Linha "+(ri+1),r.cols.length+(r.cols.length===1?" coluna":" colunas"))+
+    `<div class="outline-children">`+r.cols.map((c,ci)=>
+     outlineItem("col",c.id,"#8fd0a8","Coluna "+(ci+1))+
+     `<div class="outline-children">`+c.modules.map(m=>
+      outlineItem("module",m.id,"#2b2f36",MODULE_LABEL[m.type]||m.type,(m.text||"").slice(0,28))).join("")+"</div>"
+    ).join("")+"</div>").join("")+"</div>").join("");
+ tree.querySelectorAll("[data-outline]").forEach(b=>b.onclick=()=>{
+  const[kind,id]=b.dataset.outline.split(":");
+  selected={kind,id};panelMode={kind:"settings"};render();
+  const el=document.querySelector(`[data-kind="${kind}"][data-id="${id}"]`);
+  if(el)el.scrollIntoView({behavior:"smooth",block:"center"})});
+}
+$("#outlineBtn").onclick=()=>{renderOutline();$("#outline").hidden=false};
+$("#closeOutlineBtn").onclick=()=>{$("#outline").hidden=true};
+
 /* ---------- pré-visualizar ---------- */
+function commentName(s){return String(s||"").replace(/--+/g,"-").replace(/[<>]/g,"").trim()}
 function pageHTML(name){
- const f=project.files[name];
- const body=f.sections.map(s=>`<section style="background:${esc(s.bg)};padding:${s.padY||32}px 0">`+
-  s.rows.map(r=>`<div style="width:min(1100px,92%);margin:0 auto;display:flex;gap:18px;flex-wrap:wrap">`+
-   r.cols.map(c=>`<div style="flex:1;min-width:220px">`+
-    c.modules.map(m=>moduleHTML(m,false)).join("")+"</div>").join("")+"</div>").join("")+"</section>").join("\n");
- return{title:f.title,body};
+ const f=project.files[name];const lines=[];const map={};
+ const push=(id,line)=>{if(id)map[id]=lines.length+1;lines.push(line)};
+ f.sections.forEach((s,si)=>{
+  push(s.id,`<!-- Seção: ${commentName(sectionName(s,si))} -->`);
+  lines.push(`<section style="background:${esc(s.bg)};${boxStyle(s,"section")}">`);
+  s.rows.forEach((r,ri)=>{
+   push(r.id,`  <!-- Linha ${ri+1}: ${r.cols.length} ${r.cols.length===1?"coluna":"colunas"} -->`);
+   lines.push(`  <div style="${boxStyle(r,"row")};display:flex;gap:18px;flex-wrap:wrap">`);
+   r.cols.forEach((c,ci)=>{
+    push(c.id,`    <!-- Coluna ${ci+1} -->`);
+    lines.push(`    <div style="flex:1;min-width:220px;${boxStyle(c,"col")}">`);
+    c.modules.forEach(m=>{
+     push(m.id,`      <!-- Módulo: ${MODULE_LABEL[m.type]||m.type} -->`);
+     const ms=boxStyle(m,"module");
+     lines.push("      "+(ms?`<div style="${ms}">`:"")+moduleHTML(m,false).replace(/\n/g,"\n      ")+(ms?"</div>":""))});
+    lines.push("    </div>")});
+   lines.push("  </div>")});
+  lines.push("</section>")});
+ return{title:f.title,body:lines.join("\n"),map};
 }
 function exportedFile(name){
  const{title,body}=pageHTML(name);
  return `<!doctype html>\n<html lang="pt-BR">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(title)}</title>\n<link rel="stylesheet" href="style.css">\n</head>\n<body>\n${body}\n<script src="script.js"><\/script>\n</body>\n</html>\n`;
 }
+const EXPORT_HEADER_LINES=9;
+function openCode(kind,id){
+ const code=exportedFile(project.current);
+ const{map}=pageHTML(project.current);
+ const target=id&&map[id]?map[id]+EXPORT_HEADER_LINES:null;
+ $("#codeTitle").textContent="Código gerado · "+project.current;
+ $("#codeHint").textContent=target
+  ?"O trecho do elemento selecionado está destacado, a partir da linha "+target+"."
+  :"Código completo do arquivo "+project.current+". Selecione um elemento e use Ver no código para ir direto ao trecho dele.";
+ $("#codeView").innerHTML=code.split("\n").map((l,i)=>
+  `<span class="code-line ${target&&i+1>=target&&i+1<=target+1?"hl":""}" data-line="${i+1}"><span class="ln">${i+1}</span>${esc(l)||" "}</span>`).join("");
+ const d=$("#codeDialog");if(!d.open)d.showModal();
+ if(target){const el=$("#codeView").querySelector(`[data-line="${target}"]`);
+  if(el)setTimeout(()=>el.scrollIntoView({block:"center"}),30)}
+}
+$("#codeBtn").onclick=()=>openCode(selected?.kind,selected?.id);
+$("#closeCodeBtn").onclick=()=>$("#codeDialog").close();
 const EXPORT_CSS=`body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#17202b}
 .menu-module{display:flex;flex-wrap:wrap;justify-content:flex-end}
 .menu-module a{color:inherit;text-decoration:none;font-weight:600}
@@ -259,8 +436,8 @@ function openPreview(name){
     else toast("Âncora "+href+" ainda não existe nesta página.");return}
   if(project.files[href]){e.preventDefault();openPreview(href);return}
   if(/\.html($|[#?])/.test(href)){e.preventDefault();
-    toast("O arquivo "+href+" ainda não existe no projeto. Crie com + Arquivo.");return}
-  a.target="_blank";a.rel="noopener";
+    toast("O arquivo "+href+" ainda não existe no projeto. Crie com o botão + ao lado do arquivo.");return}
+  e.preventDefault();window.open(normalizeHref(href),"_blank","noopener");
  }));
  $("#previewBody").querySelectorAll("[data-acc]").forEach(b=>b.onclick=()=>{
   const body=b.nextElementSibling;body.hidden=!body.hidden});
@@ -282,7 +459,7 @@ $("#doImportBtn").onclick=()=>{
   else if(el.tagName==="A"&&el.textContent.trim())modules.push(mod("button",{text:el.textContent.trim(),href:el.getAttribute("href")||"#"}));
  });
  if(!modules.length){toast("Não encontrei títulos, textos, imagens ou botões nesse HTML.");return}
- snapshot();file().sections=[{id:uid(),bg:"#ffffff",padY:40,rows:[{id:uid(),cols:[{id:uid(),modules}]}]}];
+ snapshot();file().sections=[{id:uid(),name:"Conteúdo importado",bg:"#ffffff",padY:40,rows:[{id:uid(),cols:[{id:uid(),modules}]}]}];
  $("#importDialog").close();render();toast("HTML importado como módulos editáveis.")};
 function download(name,content,type="text/plain"){
  const a=document.createElement("a");
@@ -336,4 +513,12 @@ if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
  }).catch(()=>{});
  $("#updateBtn").onclick=()=>location.reload();
 }
+$("#undoBtnTop").onclick=doUndo;
+$("#redoBtnTop").onclick=doRedo;
+document.addEventListener("keydown",e=>{
+ const mod=e.ctrlKey||e.metaKey;if(!mod)return;
+ if(e.target.matches&&e.target.matches("input,textarea,select"))return;
+ const k=e.key.toLowerCase();
+ if(k==="z"&&!e.shiftKey){e.preventDefault();doUndo()}
+ else if((k==="z"&&e.shiftKey)||k==="y"){e.preventDefault();doRedo()}});
 render();

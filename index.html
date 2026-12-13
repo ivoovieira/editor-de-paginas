@@ -12,19 +12,33 @@
 </head>
 <body>
 <header id="topbar">
-  <div class="brand"><span class="logo-dot"></span><strong>Editor de Páginas</strong><span class="version">v0.1.0</span></div>
+  <div class="brand"><span class="logo-dot"></span><strong>Editor de Páginas</strong><span class="version">v0.1.1</span></div>
   <label class="file-picker">Arquivo
     <select id="fileSelect" aria-label="Arquivo HTML em edição"></select>
   </label>
-  <button id="newFileBtn" type="button">+ Arquivo</button>
+  <button id="newFileBtn" type="button" class="icon-btn" title="Adicionar arquivo HTML" aria-label="Adicionar arquivo HTML">+</button>
+  <button id="renameFileBtn" type="button" class="icon-btn" title="Renomear arquivo atual" aria-label="Renomear arquivo atual">✎</button>
+  <button id="deleteFileBtn" type="button" class="icon-btn danger" title="Excluir arquivo atual" aria-label="Excluir arquivo atual">🗑</button>
   <span id="saveStatus" role="status">Salvo neste navegador</span>
   <span class="spacer"></span>
-  <button id="importBtn" type="button">Importar HTML</button>
-  <button id="exportBtn" type="button">Exportar</button>
-  <button id="previewBtn" type="button" class="primary">Pré-visualizar</button>
+  <nav class="top-actions" aria-label="Ferramentas do editor">
+    <button id="undoBtnTop" type="button" class="icon-btn" title="Desfazer (Ctrl+Z)" aria-label="Desfazer" disabled>↩</button>
+    <button id="redoBtnTop" type="button" class="icon-btn" title="Refazer (Ctrl+Shift+Z)" aria-label="Refazer" disabled>↪</button>
+    <button id="outlineBtn" type="button" title="Outline — arquitetura do projeto" aria-label="Abrir Outline, arquitetura do projeto"><span class="outline-icon" aria-hidden="true"><i></i><i></i><i></i></span><span class="btn-label">Outline</span></button>
+    <button id="codeBtn" type="button" title="Ver o código gerado" aria-label="Ver o código gerado">&lt;/&gt;<span class="btn-label"> Código</span></button>
+    <button id="importBtn" type="button" class="quiet" title="Importar HTML">Importar</button>
+    <button id="exportBtn" type="button" class="quiet" title="Exportar projeto">Exportar</button>
+    <button id="previewBtn" type="button" class="primary">Pré-visualizar</button>
+  </nav>
 </header>
 
 <div id="updateBar" hidden>Há uma versão nova do editor. <button id="updateBtn" type="button">Atualizar agora</button></div>
+
+<aside id="outline" hidden aria-label="Outline, arquitetura do projeto">
+  <div class="outline-head"><strong>Outline</strong><span class="spacer"></span>
+  <button id="closeOutlineBtn" type="button" class="icon-btn" aria-label="Fechar Outline">✕</button></div>
+  <div id="outlineTree"></div>
+</aside>
 
 <main id="workspace">
   <section id="canvasWrap" aria-label="Página em edição">
@@ -66,6 +80,13 @@
       <button id="downloadZipBtn" type="button" class="primary">Baixar ZIP do projeto</button>
     </div>
   </form>
+</dialog>
+
+<dialog id="codeDialog">
+  <div class="code-head"><h2 id="codeTitle">Código gerado</h2><span class="spacer"></span>
+  <button id="closeCodeBtn" type="button">Fechar</button></div>
+  <p id="codeHint">O trecho do elemento selecionado está destacado.</p>
+  <pre id="codeView" tabindex="0"></pre>
 </dialog>
 
 <div id="toast" hidden></div>
