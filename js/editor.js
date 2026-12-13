@@ -1,5 +1,5 @@
 "use strict";
-/* Editor de Páginas v0.1.1 — editor visual HTML/CSS/JS, sem build.
+/* Editor de Páginas v0.1.2 — editor visual HTML/CSS/JS, sem build.
    Hierarquia: Seção azul > Linha verde (colunas) > Módulo preto. */
 const $=s=>document.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -10,8 +10,10 @@ function headerSection(){return{id:uid(),name:"Cabeçalho",bg:"#034694",padY:14,
  {id:uid(),modules:[mod("text",{text:"Minha marca",fontSize:22,color:"#ffffff"})]},
  {id:uid(),modules:[mod("menu",{items:[{label:"Início",href:"index.html"},{label:"Serviços",href:"servicos.html"},{label:"Sobre",href:"#sobre"},{label:"Contato",href:"#contato"}],gap:24,fontSize:16,color:"#ffffff"})]}
 ]}]}}
-function footerSection(){return{id:uid(),name:"Rodapé",bg:"#034694",padY:22,rows:[{id:uid(),cols:[{id:uid(),modules:[
- mod("text",{text:"Minha marca — © 2026",color:"#ffffff",align:"center"})]}]}]}}
+function footerSection(){return{id:uid(),name:"Rodapé",bg:"#034694",padY:26,rows:[{id:uid(),cols:[{id:uid(),modules:[
+ mod("text",{text:"Minha marca",fontSize:20,color:"#ffffff",align:"center"}),
+ mod("menu",{items:[{label:"Início",href:"index.html"},{label:"Serviços",href:"servicos.html"},{label:"Contato",href:"#contato"}],gap:22,fontSize:15,color:"#ffffff",align:"center"}),
+ mod("text",{text:"© 2026 Minha marca. Todos os direitos reservados.",fontSize:13,color:"#ffffff",align:"center"})]}]}]}}
 function defaultProject(){return{current:"index.html",files:{
  "index.html":{title:"Início",sections:[headerSection(),
   {id:uid(),name:"Início",bg:"#ffffff",padY:48,rows:[{id:uid(),cols:[{id:uid(),modules:[
@@ -162,14 +164,21 @@ function render(){
     </div>`).join("")
    :`<div class="add-inside" data-add-row="${s.id}">+ Adicionar linha<br><small>escolher as colunas</small></div>`}
   </section>`).join("")
-  :`<div class="blank" id="blankAdd"><div class="plus">+</div><strong>Criar a primeira seção</strong>
-     <p>Seção azul de largura total. Dentro dela, a linha verde com as colunas.</p></div>`)
-  +`<button class="add-section" id="addSectionBtn" type="button">+ Seção</button>`;
+  :`<div class="blank" id="blankAdd" role="button" tabindex="0" aria-label="Criar a primeira seção"><div class="plus">+</div><strong>Criar a primeira seção</strong></div>`)
+  +(secs.length
+   ?`<div class="add-row"><button class="add-section" id="addSectionBtn" type="button">+ Seção</button>
+     <button class="preset-btn" data-preset="header" type="button">Cabeçalho com menu</button>
+     <button class="preset-btn" data-preset="footer" type="button">Rodapé</button></div>`
+   :`<div class="preset-row"><span>Começar com:</span>
+     <button class="preset-btn" data-preset="header" type="button">Cabeçalho com menu</button>
+     <button class="preset-btn" data-preset="footer" type="button">Rodapé</button></div>`);
  bindCanvas();renderPanel();renderOutline();save();updateHistoryButtons();
 }
 function bindCanvas(){
- $("#addSectionBtn").onclick=addSection;
- const blank=$("#blankAdd");if(blank)blank.onclick=addSection;
+ const addBtn=$("#addSectionBtn");if(addBtn)addBtn.onclick=addSection;
+ document.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>addPreset(b.dataset.preset));
+ const blank=$("#blankAdd");if(blank){blank.onclick=addSection;
+  blank.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();addSection()}}}
  document.querySelectorAll("[data-add-row]").forEach(el=>el.onclick=e=>{e.stopPropagation();
    panelMode={kind:"addRow",sectionId:el.dataset.addRow};renderPanel()});
  document.querySelectorAll("[data-add-module]").forEach(el=>el.onclick=e=>{e.stopPropagation();
@@ -206,6 +215,12 @@ function bindCanvas(){
 function addSection(){snapshot();const s={id:uid(),name:"Seção "+(file().sections.length+1),bg:"#ffffff",padY:40,rows:[]};
  file().sections.push(s);selected={kind:"section",id:s.id};panelMode={kind:"addRow",sectionId:s.id};render();
  toast("Seção azul criada. Agora escolha as colunas da linha verde.")}
+function addPreset(kind){snapshot();
+ const s=kind==="header"?headerSection():footerSection();
+ if(kind==="header")file().sections.unshift(s);else file().sections.push(s);
+ selected={kind:"section",id:s.id};panelMode={kind:"settings"};render();
+ toast(kind==="header"?"Cabeçalho criado. Clique na logo ou no menu para editar."
+                     :"Rodapé criado. Clique nos textos para editar.")}
 function clone(o){const c=JSON.parse(JSON.stringify(o));
  (function re(x){if(x&&typeof x==="object"){if(x.id)x.id=uid();Object.values(x).forEach(re)}})(c);return c}
 function barAction(kind,id,act){
@@ -230,6 +245,9 @@ const MODULES=[["title","Título"],["text","Texto"],["image","Imagem"],["button"
  ["menu","Menu"],["accordion","Sanfona"],["separator","Separador"]];
 function renderPanel(){
  const p=$("#panelContent");
+ const showPanel=panelMode.kind!=="help";
+ document.querySelector("#workspace").classList.toggle("no-panel",!showPanel);
+ if(!showPanel){p.innerHTML="";return}
  if(panelMode.kind==="addRow"){p.innerHTML=`<h2>Linha verde</h2>
   <p>Escolha a separação de colunas dentro da seção azul.</p>
   <div class="choice-grid">${LAYOUTS.map(([label,n],i)=>
@@ -252,12 +270,7 @@ function renderPanel(){
    const m=mod(type,defaults[type]);findCol(panelMode.colId).col.modules.push(m);
    selected={kind:"module",id:m.id};panelMode={kind:"settings"};render()});return}
  if(panelMode.kind==="settings"&&selected){renderSettings(p);return}
- p.innerHTML=`<h2>Como funciona</h2>
-  <p><strong style="color:var(--blue)">Azul</strong> é a seção, a div grandona de largura total.</p>
-  <p><strong style="color:var(--green)">Verde</strong> é a linha, onde você escolhe as colunas.</p>
-  <p><strong>Preto</strong> é o módulo, a ferramenta final: texto, imagem, botão, menu, sanfona.</p>
-  <p>Cada + mostra só as opções daquele nível. Clique num nível para ajustar, duplicar, mover ou apagar com um X.</p>
-  <p>Arquivos do projeto: ${Object.keys(project.files).map(esc).join(", ")}, compartilhando style.css e script.js.</p>`;
+ p.innerHTML="";
 }
 function field(label,input){return `<label class="field">${label}${input}</label>`}
 function renderSettings(p){
