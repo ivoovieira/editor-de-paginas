@@ -1,19 +1,21 @@
 "use strict";
-/* Editor de Páginas v0.1.2 — editor visual HTML/CSS/JS, sem build.
+/* Editor de Páginas v0.1.3 — editor visual HTML/CSS/JS, sem build.
    Hierarquia: Seção azul > Linha verde (colunas) > Módulo preto. */
 const $=s=>document.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
 function mod(type,extra={}){return Object.assign({id:uid(),type,text:"",fontSize:16,color:"#17202b",align:"left"},extra)}
-function headerSection(){return{id:uid(),name:"Cabeçalho",bg:"#034694",padY:14,rows:[{id:uid(),cols:[
- {id:uid(),modules:[mod("text",{text:"Minha marca",fontSize:22,color:"#ffffff"})]},
- {id:uid(),modules:[mod("menu",{items:[{label:"Início",href:"index.html"},{label:"Serviços",href:"servicos.html"},{label:"Sobre",href:"#sobre"},{label:"Contato",href:"#contato"}],gap:24,fontSize:16,color:"#ffffff"})]}
+function logoModule(extra={}){return mod("logo",Object.assign({text:"Minha marca",src:"",alt:"Minha marca",logoHeight:34,logoWidth:0,fontSize:18,fontWeight:600,color:"#ffffff"},extra))}
+function headerSection(){return{id:uid(),name:"Cabeçalho",bg:"#034694",padY:10,rows:[{id:uid(),cols:[
+ {id:uid(),modules:[logoModule()]},
+ {id:uid(),modules:[mod("menu",{items:[{label:"Início",href:"index.html"},{label:"Serviços",href:"servicos.html"},{label:"Sobre",href:"#sobre"},{label:"Contato",href:"#contato"}],gap:18,fontSize:15,fontWeight:500,color:"#ffffff"})]}
 ]}]}}
-function footerSection(){return{id:uid(),name:"Rodapé",bg:"#034694",padY:26,rows:[{id:uid(),cols:[{id:uid(),modules:[
- mod("text",{text:"Minha marca",fontSize:20,color:"#ffffff",align:"center"}),
- mod("menu",{items:[{label:"Início",href:"index.html"},{label:"Serviços",href:"servicos.html"},{label:"Contato",href:"#contato"}],gap:22,fontSize:15,color:"#ffffff",align:"center"}),
- mod("text",{text:"© 2026 Minha marca. Todos os direitos reservados.",fontSize:13,color:"#ffffff",align:"center"})]}]}]}}
+function footerSection(){return{id:uid(),name:"Rodapé",bg:"#034694",padY:12,rows:[{id:uid(),cols:[
+ {id:uid(),modules:[logoModule({logoHeight:24,fontSize:15})]},
+ {id:uid(),modules:[mod("menu",{items:[{label:"Início",href:"index.html"},{label:"Serviços",href:"servicos.html"},{label:"Contato",href:"#contato"}],gap:16,fontSize:13,fontWeight:500,color:"#ffffff",align:"center"})]},
+ {id:uid(),modules:[mod("text",{text:"© 2026 Minha marca",fontSize:12,color:"#ffffff",align:"right"})]}
+]}]}}
 function defaultProject(){return{current:"index.html",files:{
  "index.html":{title:"Início",sections:[headerSection(),
   {id:uid(),name:"Início",bg:"#ffffff",padY:48,rows:[{id:uid(),cols:[{id:uid(),modules:[
@@ -41,7 +43,16 @@ function normalizeHref(href){
  return h}
 function sectionName(s,i){return s.name||("Seção "+(i+1))}
 function normalizeProject(){Object.values(project.files||{}).forEach(f=>{
- (f.sections||[]).forEach((s,i)=>{if(!s.name)s.name="Seção "+(i+1)})});
+ (f.sections||[]).forEach((s,i)=>{if(!s.name)s.name="Seção "+(i+1);
+  /* projetos salvos antes da v0.1.3: "Minha marca" vira módulo de logo clicável */
+  if(s.name==="Cabeçalho"||s.name==="Rodapé"){
+   const first=s.rows?.[0]?.cols?.[0]?.modules?.[0];
+   if(first&&first.type==="text"&&!first.src){
+     first.type="logo";first.alt=first.alt||first.text||"Minha marca";
+     first.logoHeight=first.logoHeight||(s.name==="Cabeçalho"?34:24);first.logoWidth=first.logoWidth||0;
+     first.fontWeight=first.fontWeight||600;
+     if(s.padY>14)s.padY=s.name==="Cabeçalho"?10:12;}
+  }})});
  if(!project.files[project.current])project.current=Object.keys(project.files)[0]}
 normalizeProject();
 let selected=null; // {kind:'section'|'row'|'col'|'module', id}
@@ -49,7 +60,8 @@ let panelMode={kind:"help"}; // help | addRow{sectionId} | addModule{colId} | se
 let undoStack=[];let redoStack=[];
 
 const file=()=>project.files[project.current];
-function save(){localStorage.setItem("editor-de-paginas:v1",JSON.stringify(project));
+function save(){try{localStorage.setItem("editor-de-paginas:v1",JSON.stringify(project))}
+ catch{toast("O salvamento local encheu, provavelmente por uma logo muito grande. Troque por uma imagem menor.");return}
  $("#saveStatus").textContent="Salvo neste navegador · "+new Date().toLocaleTimeString("pt-BR",{hour:"2-digit",minute:"2-digit"})}
 function snapshot(){undoStack.push(JSON.stringify(project));if(undoStack.length>40)undoStack.shift();
  redoStack=[];updateHistoryButtons()}
@@ -108,7 +120,7 @@ function styleFields(o,kind){
  +(kind==="section"?"":field("Cor de fundo (opcional)",`<input type="color" id="sBg" value="${esc(o.bg||"#ffffff")}">`)
    +`<button id="sBgClear" type="button">Sem fundo</button>`)
  +((kind==="row"||kind==="col")?field("Alinhamento do conteúdo",
-   `<select id="sAlign">${["left","center","right"].map(a=>`<option ${(o.align||"left")===a?"selected":""}>${a}</option>`).join("")}</select>`):"")}
+   `<select id="sAlign">${[["left","Esquerda"],["center","Centro"],["right","Direita"]].map(([v,a])=>`<option value="${v}" ${(o.align||"left")===v?"selected":""}>${a}</option>`).join("")}</select>`):"")}
 function bindStyleFields(o,kind){
  const on=(id,fn)=>{const el=$("#"+id);if(el)el.onchange=e=>{snapshot();fn(e.target.value);render()}};
  const numOrEmpty=v=>v===""?"":+v;
@@ -129,16 +141,23 @@ function bar(kind,id,label,color){
   <button data-act="code" title="Ver no código">&lt;/&gt;</button>
   <button data-act="dup" title="Duplicar">⧉</button>
   <button data-act="del" title="Apagar ${label}">✕</button></div>`}
-function moduleHTML(m,editing){
+function moduleHTML(m,editing,forExport){
  const st=`font-size:${m.fontSize||16}px;color:${esc(m.color||"#17202b")};text-align:${m.align||"left"}`;
  const ed=editing?'contenteditable="true" spellcheck="false"':"";
  switch(m.type){
   case "title":return `<h2 ${ed} data-text style="${st};margin:.2em 0">${esc(m.text)}</h2>`;
   case "text":return `<p ${ed} data-text style="${st};line-height:1.55">${esc(m.text)}</p>`;
-  case "image":return `<img class="img-module" src="${esc(m.src||"https://placehold.co/800x450/e8eef6/034694?text=Imagem")}" alt="${esc(m.alt||"")}">`;
+  case "logo":{
+   const src=forExport?exportSrc(m):(m.src||"");
+   const h=m.logoHeight||34,w=m.logoWidth?`width:${m.logoWidth}px;`:"";
+   const inner=src
+     ?`<img class="logo-module" src="${esc(src)}" alt="${esc(m.alt||m.text||"Logo")}" style="height:${h}px;${w}">`
+     :`<span class="logo-text" style="font-size:${m.fontSize||18}px;font-weight:${m.fontWeight||600};color:${esc(m.color||"#ffffff")}">${esc(m.text||"Minha marca")}</span>`;
+   return `<span class="logo-wrap" ${editing?'data-logo title="Clique para enviar ou trocar a logo"':""} style="text-align:${m.align||"left"}">${inner}</span>`}
+  case "image":return `<img class="img-module" src="${esc(forExport?exportSrc(m):(m.src||"https://placehold.co/800x450/e8eef6/034694?text=Imagem"))}" alt="${esc(m.alt||"")}">`;
   case "button":return `<div style="text-align:${m.align||"left"}"><a class="btn-module" href="${esc(normalizeHref(m.href||"#"))}" style="font-size:${m.fontSize||16}px">${esc(m.text||"Botão")}</a></div>`;
   case "menu":return `<nav class="menu-module" style="gap:${m.gap||24}px;justify-content:${m.align==="left"?"flex-start":m.align==="center"?"center":"flex-end"}">${(m.items||[]).map(i=>
-    `<a href="${esc(normalizeHref(i.href))}" style="font-size:${m.fontSize||16}px;color:${esc(m.color||"#17202b")}">${esc(i.label)}</a>`).join("")}</nav>`;
+    `<a href="${esc(normalizeHref(i.href))}" style="font-size:${m.fontSize||16}px;font-weight:${m.fontWeight||500};color:${esc(m.color||"#17202b")}">${esc(i.label)}</a>`).join("")}</nav>`;
   case "accordion":return (m.items||[]).map((i,idx)=>`<div class="accordion-item">
     <button type="button" data-acc="${idx}">${esc(i.title)}</button>
     <div class="accordion-body" ${idx?"hidden":""}>${esc(i.body)}</div></div>`).join("");
@@ -156,8 +175,8 @@ function render(){
     <div class="ed-row ${selected?.id===r.id?"selected":""}" data-kind="row" data-id="${r.id}" style="${boxStyle(r,"row")}">
      ${bar("row",r.id,"linha","green")}
      <div class="ed-cols">${r.cols.map(c=>`
-      <div class="ed-col ${selected?.id===c.id?"selected":""}" data-kind="col" data-id="${c.id}" style="${boxStyle(c,"col")}">
-       ${c.modules.map(m=>`<div class="ed-module ${selected?.id===m.id?"selected":""}" data-kind="module" data-id="${m.id}" style="${boxStyle(m,"module")}">
+      <div class="ed-col ${c.modules.length?"has-modules":"empty"} ${selected?.id===c.id?"selected":""}" data-kind="col" data-id="${c.id}" style="${boxStyle(c,"col")}">
+       ${c.modules.map(m=>`<div class="ed-module ${selected?.id===m.id?"selected":""}" data-kind="module" data-type="${m.type}" data-id="${m.id}" style="${boxStyle(m,"module")}">
          ${bar("module",m.id,"módulo","dark")}${moduleHTML(m,true)}</div>`).join("")}
        <div class="add-module" data-add-module="${c.id}">+ Adicionar módulo</div>
       </div>`).join("")}</div>
@@ -219,7 +238,7 @@ function addPreset(kind){snapshot();
  const s=kind==="header"?headerSection():footerSection();
  if(kind==="header")file().sections.unshift(s);else file().sections.push(s);
  selected={kind:"section",id:s.id};panelMode={kind:"settings"};render();
- toast(kind==="header"?"Cabeçalho criado. Clique na logo ou no menu para editar."
+ toast(kind==="header"?"Cabeçalho criado. Clique em Minha marca para enviar sua logo."
                      :"Rodapé criado. Clique nos textos para editar.")}
 function clone(o){const c=JSON.parse(JSON.stringify(o));
  (function re(x){if(x&&typeof x==="object"){if(x.id)x.id=uid();Object.values(x).forEach(re)}})(c);return c}
@@ -242,7 +261,7 @@ function findColOfModule(id){return findModule(id).col.modules}
 const LAYOUTS=[["1 coluna",1],["2 colunas",2],["3 colunas",3],["4 colunas",4],
  ["Maior à esquerda",2],["Maior à direita",2]];
 const MODULES=[["title","Título"],["text","Texto"],["image","Imagem"],["button","Botão"],
- ["menu","Menu"],["accordion","Sanfona"],["separator","Separador"]];
+ ["logo","Logo"],["menu","Menu"],["accordion","Sanfona"],["separator","Separador"]];
 function renderPanel(){
  const p=$("#panelContent");
  const showPanel=panelMode.kind!=="help";
@@ -265,14 +284,22 @@ function renderPanel(){
    snapshot();const type=b.dataset.module;
    const defaults={title:{text:"Novo título",fontSize:32},text:{text:"Novo texto. Clique para editar."},
     button:{text:"Botão",href:"#"},image:{src:"",alt:"Imagem"},
-    menu:{items:[{label:"Início",href:"index.html"},{label:"Serviços",href:"servicos.html"}],gap:24},
+    logo:{text:"Minha marca",src:"",alt:"Minha marca",logoHeight:34,logoWidth:0,fontSize:18,fontWeight:600},menu:{items:[{label:"Início",href:"index.html"},{label:"Serviços",href:"servicos.html"}],gap:24},
     accordion:{items:[{title:"Pergunta",body:"Resposta."}]},separator:{}};
    const m=mod(type,defaults[type]);findCol(panelMode.colId).col.modules.push(m);
    selected={kind:"module",id:m.id};panelMode={kind:"settings"};render()});return}
- if(panelMode.kind==="settings"&&selected){renderSettings(p);return}
+ if(panelMode.kind==="settings"&&selected){renderSettings(p);enhanceColorFields(p);return}
  p.innerHTML="";
 }
 function field(label,input){return `<label class="field">${label}${input}</label>`}
+function enhanceColorFields(p){
+ p.querySelectorAll('input[type="color"]').forEach(input=>{
+  const wrap=document.createElement("span");wrap.className="color-field";
+  input.parentNode.insertBefore(wrap,input);wrap.appendChild(input);
+  const hex=document.createElement("span");hex.className="color-hex";
+  hex.textContent=(input.value||"").toUpperCase();wrap.appendChild(hex);
+  input.addEventListener("input",()=>hex.textContent=input.value.toUpperCase());
+  input.addEventListener("change",()=>hex.textContent=input.value.toUpperCase())})}
 function renderSettings(p){
  const{kind,id}=selected;
  if(kind==="section"){const s=findSection(id);if(!s)return;
@@ -299,6 +326,19 @@ function renderSettings(p){
  let extra="";
  if(m.type==="image")extra=field("URL da imagem",`<input id="fSrc" value="${esc(m.src||"")}" placeholder="https://…">`)
    +field("Texto alternativo",`<input id="fAlt" value="${esc(m.alt||"")}">`);
+ if(m.type==="logo")extra=`<h3 class="panel-sub">Logo</h3>
+   <p>${m.src?"Logo atual aplicada. Envie outra para trocar.":"Ainda é texto. Envie a imagem da sua logo ou cole a URL dela."}</p>
+   <div class="panel-actions">
+     <button id="fLogoUpload" type="button" class="primary">${m.src?"Trocar logo":"Enviar logo"}</button>
+     ${m.src?`<button id="fLogoRemove" type="button">Remover e voltar ao texto</button>`:""}
+   </div>
+   <input type="file" id="fLogoFile" accept="image/*" hidden>
+   ${field("Ou cole a URL da logo",`<input id="fLogoUrl" value="${esc(m.src&&!m.src.startsWith("data:")?m.src:"")}" placeholder="https://…/logo.png">`)}
+   <div class="panel-actions"><button id="fLogoUrlApply" type="button">Usar esta URL</button></div>
+   ${field("Texto da marca (sem logo)",`<input id="fText" value="${esc(m.text||"")}">`)}
+   ${field("Texto alternativo da logo",`<input id="fAlt" value="${esc(m.alt||"")}">`)}
+   ${field("Altura da logo (px)",`<input type="number" id="fLogoHeight" value="${m.logoHeight||34}" min="14" max="160">`)}
+   ${field("Largura da logo (px, 0 = automática)",`<input type="number" id="fLogoWidth" value="${m.logoWidth||0}" min="0" max="480">`)}`;
  if(m.type==="button")extra=field("Destino do link",`<input id="fHref" value="${esc(m.href||"#")}" placeholder="#secao ou servicos.html">`);
  if(m.type==="menu")extra=field("Espaço entre menus (px)",`<input type="number" id="fGap" value="${m.gap||24}" min="0" max="80">`)
    +field("Itens (rótulo | destino, um por linha)",`<textarea id="fItems" rows="5">${esc((m.items||[]).map(i=>i.label+" | "+i.href).join("\n"))}</textarea>`);
@@ -307,8 +347,8 @@ function renderSettings(p){
   ${["title","text","button"].includes(m.type)?field("Texto",`<input id="fText" value="${esc(m.text||"")}">`):""}
   ${field("Tamanho da fonte (px)",`<input type="number" id="fFont" value="${m.fontSize||16}" min="10" max="96">`)}
   ${field("Cor do texto",`<input type="color" id="fColor" value="${esc(m.color||"#17202b")}">`)}
-  ${field("Alinhamento",`<select id="fAlign">${["left","center","right"].map(a=>
-    `<option ${m.align===a?"selected":""}>${a}</option>`).join("")}</select>`)}
+  ${field("Alinhamento",`<select id="fAlign">${[["left","Esquerda"],["center","Centro"],["right","Direita"]].map(([v,a])=>
+    `<option value="${v}" ${m.align===v?"selected":""}>${a}</option>`).join("")}</select>`)}
   ${extra}
   ${styleFields(m,"module")}
   <div class="panel-actions"><button id="fCode" type="button">&lt;/&gt; Ver no código</button></div>`;
@@ -321,6 +361,51 @@ function renderSettings(p){
    return{label:(a||"").trim(),href:normalizeHref((b||"#").trim())}}));
  on("#fAcc",v=>m.items=v.split("\n").filter(Boolean).map(l=>{const[a,b]=l.split("|");
    return{title:(a||"").trim(),body:(b||"").trim()}}));
+ on("#fLogoHeight",v=>m.logoHeight=Math.max(14,+v||34));
+ on("#fLogoWidth",v=>m.logoWidth=Math.max(0,+v||0));
+ const up=$("#fLogoUpload"),fileInput=$("#fLogoFile");
+ if(up&&fileInput){up.onclick=()=>fileInput.click();
+  fileInput.onchange=()=>{const f=fileInput.files&&fileInput.files[0];if(!f)return;
+   processLogoFile(f,(dataUrl,note)=>{snapshot();m.src=dataUrl;m.alt=m.alt||m.text||"Logo";render();
+    toast(note||"Logo aplicada e salva neste navegador.")},
+   msg=>toast(msg))}}
+ const rm=$("#fLogoRemove");
+ if(rm)rm.onclick=()=>{snapshot();m.src="";render();toast("Logo removida. Voltou o texto da marca.")};
+ const urlApply=$("#fLogoUrlApply");
+ if(urlApply)urlApply.onclick=()=>{const v=$("#fLogoUrl").value.trim();
+  if(!v){toast("Cole a URL da logo primeiro.");return}
+  snapshot();m.src=normalizeHref(v);render();toast("Logo aplicada pela URL.")};
+}
+
+/* ---------- logo enviada: reduz para caber no salvamento local ---------- */
+function processLogoFile(file,done,fail){
+ if(!file.type||!file.type.startsWith("image/")){fail("Esse arquivo não é uma imagem.");return}
+ const reader=new FileReader();
+ reader.onerror=()=>fail("Não consegui ler essa imagem.");
+ reader.onload=()=>{
+  const original=String(reader.result||"");
+  const KB=1024;
+  /* SVG e imagem já leve entram como estão */
+  if(file.type==="image/svg+xml"||original.length<260*KB){done(original);return}
+  const img=new Image();
+  img.onerror=()=>{ /* sem decodificar aqui: usa o original se couber */
+    if(original.length<1400*KB)done(original,"Logo aplicada. Ela é grande, se o salvamento falhar troque por uma menor.");
+    else fail("Essa logo é grande demais para o salvamento local. Exporte uma versão menor, de preferência PNG com até 600px de largura.")};
+  img.onload=()=>{
+   try{
+    const maxW=600,scale=Math.min(1,maxW/(img.naturalWidth||maxW));
+    const canvas=document.createElement("canvas");
+    canvas.width=Math.max(1,Math.round((img.naturalWidth||maxW)*scale));
+    canvas.height=Math.max(1,Math.round((img.naturalHeight||canvas.width)*scale));
+    canvas.getContext("2d").drawImage(img,0,0,canvas.width,canvas.height);
+    let out=canvas.toDataURL("image/png");
+    if(out.length>700*KB)out=canvas.toDataURL("image/webp",0.85);
+    if(out.length>900*KB&&original.length<out.length)out=original;
+    done(out,"Logo reduzida para caber no salvamento local e aplicada.");
+   }catch{img.onerror()}};
+  img.src=original;
+ };
+ reader.readAsDataURL(file);
 }
 
 /* ---------- arquivos do projeto ---------- */
@@ -355,7 +440,7 @@ $("#renameFileBtn").onclick=()=>{
  render();toast("Arquivo renomeado para "+final+", links atualizados.")};
 
 /* ---------- outline ---------- */
-const MODULE_LABEL={title:"Título",text:"Texto",image:"Imagem",button:"Botão",menu:"Menu",accordion:"Sanfona",separator:"Separador"};
+const MODULE_LABEL={title:"Título",text:"Texto",image:"Imagem",logo:"Logo",button:"Botão",menu:"Menu",accordion:"Sanfona",separator:"Separador"};
 function outlineItem(kind,id,color,label,sub){
  return `<button type="button" class="outline-item ${selected?.id===id?"selected":""}" data-outline="${kind}:${id}">
   <span class="outline-dot" style="background:${color}"></span><span>${esc(label)}${sub?` <small>${esc(sub)}</small>`:""}</span></button>`}
@@ -381,7 +466,17 @@ $("#closeOutlineBtn").onclick=()=>{$("#outline").hidden=true};
 
 /* ---------- pré-visualizar ---------- */
 function commentName(s){return String(s||"").replace(/--+/g,"-").replace(/[<>]/g,"").trim()}
-function pageHTML(name){
+function assetPath(m){
+ const mime=(/^data:image\/([a-z0-9.+-]+);/i.exec(m.src||"")||[])[1]||"png";
+ const ext=mime==="jpeg"?"jpg":mime==="svg+xml"?"svg":mime.replace(/[^a-z0-9]/gi,"")||"png";
+ return "assets/"+(m.type==="logo"?"logo":"imagem")+"-"+m.id+"."+ext}
+function exportSrc(m){return m.src&&m.src.startsWith("data:")?assetPath(m):(m.src||"")}
+function dataUrlBytes(dataUrl){
+ const comma=dataUrl.indexOf(",");const meta=dataUrl.slice(0,comma);const data=dataUrl.slice(comma+1);
+ if(/;base64/i.test(meta)){const bin=atob(data);const bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);return bytes}
+ return new TextEncoder().encode(decodeURIComponent(data))}
+function pageHTML(name,forExport){
  const f=project.files[name];const lines=[];const map={};
  const push=(id,line)=>{if(id)map[id]=lines.length+1;lines.push(line)};
  f.sections.forEach((s,si)=>{
@@ -396,14 +491,14 @@ function pageHTML(name){
     c.modules.forEach(m=>{
      push(m.id,`      <!-- Módulo: ${MODULE_LABEL[m.type]||m.type} -->`);
      const ms=boxStyle(m,"module");
-     lines.push("      "+(ms?`<div style="${ms}">`:"")+moduleHTML(m,false).replace(/\n/g,"\n      ")+(ms?"</div>":""))});
+     lines.push("      "+(ms?`<div style="${ms}">`:"")+moduleHTML(m,false,forExport).replace(/\n/g,"\n      ")+(ms?"</div>":""))});
     lines.push("    </div>")});
    lines.push("  </div>")});
   lines.push("</section>")});
  return{title:f.title,body:lines.join("\n"),map};
 }
 function exportedFile(name){
- const{title,body}=pageHTML(name);
+ const{title,body}=pageHTML(name,true);
  return `<!doctype html>\n<html lang="pt-BR">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(title)}</title>\n<link rel="stylesheet" href="style.css">\n</head>\n<body>\n${body}\n<script src="script.js"><\/script>\n</body>\n</html>\n`;
 }
 const EXPORT_HEADER_LINES=9;
@@ -425,7 +520,8 @@ $("#codeBtn").onclick=()=>openCode(selected?.kind,selected?.id);
 $("#closeCodeBtn").onclick=()=>$("#codeDialog").close();
 const EXPORT_CSS=`body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#17202b}
 .menu-module{display:flex;flex-wrap:wrap;justify-content:flex-end}
-.menu-module a{color:inherit;text-decoration:none;font-weight:600}
+.menu-module a{color:inherit;text-decoration:none;font-weight:500}
+.logo-wrap{display:inline-flex;align-items:center}.logo-module{display:block;max-width:100%;object-fit:contain}.logo-text{letter-spacing:-.01em}
 .btn-module{display:inline-block;background:#034694;color:#fff;padding:11px 20px;border-radius:8px;text-decoration:none;font-weight:700}
 .img-module{max-width:100%;border-radius:10px;display:block}
 .accordion-item{border:1px solid #d8dee8;border-radius:10px;margin:8px 0}
@@ -476,10 +572,18 @@ $("#doImportBtn").onclick=()=>{
  $("#importDialog").close();render();toast("HTML importado como módulos editáveis.")};
 function download(name,content,type="text/plain"){
  const a=document.createElement("a");
- a.href=URL.createObjectURL(new Blob([content],{type}));a.download=name;a.click();
+ const mime=content instanceof Uint8Array
+   ?({png:"image/png",jpg:"image/jpeg",svg:"image/svg+xml",webp:"image/webp",gif:"image/gif"}[name.split(".").pop()]||"application/octet-stream")
+   :type;
+ a.href=URL.createObjectURL(new Blob([content],{type:mime}));a.download=name.split("/").pop();a.click();
  setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 function exportFiles(){const out={};Object.keys(project.files).forEach(f=>out[f]=exportedFile(f));
- out["style.css"]=EXPORT_CSS;out["script.js"]=EXPORT_JS;return out}
+ out["style.css"]=EXPORT_CSS;out["script.js"]=EXPORT_JS;
+ /* logo/imagem enviada vira asset de verdade dentro do ZIP */
+ Object.values(project.files).forEach(f=>f.sections.forEach(s=>s.rows.forEach(r=>r.cols.forEach(c=>
+  c.modules.forEach(m=>{if((m.type==="logo"||m.type==="image")&&m.src&&m.src.startsWith("data:"))
+   out[assetPath(m)]=dataUrlBytes(m.src)})))));
+ return out}
 $("#exportBtn").onclick=()=>{const files=exportFiles();
  $("#exportList").innerHTML=Object.keys(files).map(f=>
   `<button type="button" data-dl="${esc(f)}">Baixar ${esc(f)}</button>`).join("");
@@ -492,7 +596,7 @@ function crc32(bytes){let c=0xFFFFFFFF;for(const b of bytes)c=CRC_TABLE[(c^b)&0x
 function zipStore(files){
  const enc=new TextEncoder();const chunks=[];const central=[];let offset=0;
  for(const[name,content]of Object.entries(files)){
-  const nameB=enc.encode(name),data=enc.encode(content),crc=crc32(data);
+  const nameB=enc.encode(name),data=content instanceof Uint8Array?content:enc.encode(content),crc=crc32(data);
   const head=new DataView(new ArrayBuffer(30));
   head.setUint32(0,0x04034b50,true);head.setUint16(4,20,true);head.setUint16(6,0x0800,true);
   head.setUint32(14,crc,true);head.setUint32(18,data.length,true);head.setUint32(22,data.length,true);
