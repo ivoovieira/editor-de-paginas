@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.1 — correções do primeiro teste no Pages
+
+- Arquivos: botão + pequeno para adicionar, excluir arquivo atual com confirmação e renomear, sem excluir o último arquivo nem o `index.html`.
+- Título e texto editáveis no lugar, clicando direto neles, sincronizados com o painel lateral.
+- Alinhamento do módulo botão corrigido (esquerda, centro e direita).
+- Link sem protocolo (`www.google.com`) vira `https://…`; âncora rola na prévia, arquivo troca de arquivo e link externo abre em nova aba.
+- Outline (três pontos com traços) com a arquitetura Seção > Linha > Coluna > Módulo.
+- Ver no código: abre o código gerado no trecho do elemento, com linha destacada e numerada.
+- Comentários no HTML exportado com o nome de cada seção, linha, coluna e módulo; nome da seção editável.
+- Painel de ajustes completo em todos os níveis: largura, largura máxima, altura mínima, margem, padding, borda, raio, fundo e alinhamento.
+- Desfazer e Refazer visíveis na barra superior, com Ctrl+Z e Ctrl+Shift+Z/Ctrl+Y.
+- Barra superior reorganizada: Outline, Código e Pré-visualizar bem visíveis; barrinha da seção não fica mais cortada no topo.
+
 ## 0.1.0 — MVP
 
 - Editor visual HTML/CSS/JS sem build, direto no navegador.
