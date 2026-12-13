@@ -1,0 +1,10 @@
+{
+  "name": "editor-de-paginas",
+  "version": "0.1.0",
+  "description": "Editor visual HTML, CSS e JS que roda no navegador, offline e no GitHub Pages.",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "python3 -m http.server 8000"
+  }
+}

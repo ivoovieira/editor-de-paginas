@@ -37,8 +37,9 @@ página: o editor busca a versão nova e, se houver, mostra o aviso
 funciona **offline** nesse navegador, graças ao service worker.
 
 > Se o Pages ainda não estiver ligado neste repositório: em
-> **Settings → Pages**, escolha **Source: GitHub Actions**. O workflow em
-> `.github/workflows/pages.yml` publica a cada push na `main`.
+> **Settings → Pages**, escolha **Source: Deploy from a branch**,
+> branch `main`, pasta `/ (root)`, e salve. Cada push na `main` atualiza
+> o site publicado.
 
 ## Usar offline no seu computador
 
