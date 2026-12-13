@@ -1,6 +1,6 @@
 {
   "name": "editor-de-paginas",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "description": "Editor visual HTML, CSS e JS que roda no navegador, offline e no GitHub Pages.",
   "license": "MIT",
   "private": true,

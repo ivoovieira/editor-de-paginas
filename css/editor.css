@@ -127,3 +127,9 @@ button:disabled:hover{border-color:var(--line)}
 
 /* v0.1.5: com conteúdo, o canvas acompanha a página (sem vão branco embaixo) */
 #canvas:not(:has(>.blank)){min-height:0;padding-bottom:10px}
+
+/* v0.1.6: cabeçalho e rodapé dentro do menu de criar seção */
+.section-menu{position:fixed;z-index:70;min-width:min(224px,calc(100vw - 16px));max-width:calc(100vw - 16px);background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 32px rgba(20,40,70,.2);padding:6px;display:grid;gap:2px}
+.section-menu[hidden]{display:none}
+.section-menu button{border:0;background:transparent;text-align:left;padding:10px 12px;border-radius:8px;color:#17202b}
+.section-menu button:hover,.section-menu button:focus-visible{background:#eef4fc;color:var(--blue);outline:none}

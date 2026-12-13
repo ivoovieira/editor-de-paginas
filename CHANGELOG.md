@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.6 — cabeçalho e rodapé no menu de criar seção
+
+- Os botões soltos "Cabeçalho com menu" e "Rodapé" saíram do canvas: a página vazia mostra só o retângulo tracejado centralizado, e com seções na página fica só o botão "+ Seção" embaixo da última. Clicar em qualquer um dos dois abre um menu com "Seção em branco", "Cabeçalho com menu" e "Rodapé", criando a mesma seção de antes. O menu fecha ao escolher, ao clicar fora ou com Esc.
+
 ## 0.1.5 — canvas acompanha o conteúdo
 
 - Com seções na página, o canvas branco agora termina logo abaixo do conteúdo, com um respiro abaixo da linha "+ Seção", em vez de esticar até quase o fim da tela deixando um vão vazio embaixo. O fundo cinza do editor aparece embaixo e a página cresce para baixo conforme novas seções entram. A tela inicial vazia continua centralizada como na v0.1.4.

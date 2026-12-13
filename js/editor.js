@@ -1,5 +1,5 @@
 "use strict";
-/* Editor de Páginas v0.1.5 — editor visual HTML/CSS/JS, sem build.
+/* Editor de Páginas v0.1.6 — editor visual HTML/CSS/JS, sem build.
    Hierarquia: Seção azul > Linha verde (colunas) > Módulo preto. */
 const $=s=>document.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -76,6 +76,48 @@ function doRedo(){const s=redoStack.pop();if(!s)return;
 function toast(msg,undo){const t=$("#toast");t.innerHTML=esc(msg)+(undo?' <button id="undoBtn">Desfazer</button>':"");t.hidden=false;
  if(undo)$("#undoBtn").onclick=()=>{t.hidden=true;doUndo()};
  clearTimeout(t._h);t._h=setTimeout(()=>t.hidden=true,6000)}
+
+/* ---------- menu de criar seção (em branco, cabeçalho ou rodapé) ---------- */
+let sectionMenuTrigger=null;
+function closeSectionMenu(returnFocus){
+ const menu=$("#sectionMenu");if(!menu||menu.hidden)return;
+ menu.hidden=true;
+ if(sectionMenuTrigger){sectionMenuTrigger.setAttribute("aria-expanded","false");
+  if(returnFocus&&document.contains(sectionMenuTrigger))sectionMenuTrigger.focus()}
+ sectionMenuTrigger=null}
+function openSectionMenu(trigger){
+ const menu=$("#sectionMenu");if(!menu)return;
+ if(!menu.hidden&&sectionMenuTrigger===trigger){closeSectionMenu(true);return}
+ closeSectionMenu();
+ sectionMenuTrigger=trigger;trigger.setAttribute("aria-expanded","true");
+ menu.hidden=false;
+ const r=trigger.getBoundingClientRect(),mw=menu.offsetWidth,mh=menu.offsetHeight;
+ const left=Math.max(8,Math.min(r.left+(r.width-mw)/2,window.innerWidth-mw-8));
+ let top=r.bottom+8;
+ if(top+mh>window.innerHeight-8)top=r.top-mh-8;
+ top=Math.max(8,Math.min(top,window.innerHeight-mh-8));
+ menu.style.left=left+"px";menu.style.top=top+"px";
+ const first=menu.querySelector("button");if(first)first.focus()}
+document.querySelectorAll("[data-create-section]").forEach(b=>b.onclick=()=>{
+ const kind=b.dataset.createSection;closeSectionMenu();
+ if(kind==="blank")addSection();else addPreset(kind)});
+document.addEventListener("click",e=>{
+ const menu=$("#sectionMenu");if(!menu||menu.hidden)return;
+ if(e.target.closest("#sectionMenu"))return;
+ if(sectionMenuTrigger&&(e.target===sectionMenuTrigger||sectionMenuTrigger.contains(e.target)))return;
+ closeSectionMenu()});
+document.addEventListener("keydown",e=>{
+ const menu=$("#sectionMenu");if(!menu||menu.hidden)return;
+ if(e.key==="Escape"){e.preventDefault();closeSectionMenu(true);return}
+ if(!["ArrowDown","ArrowUp","Home","End"].includes(e.key))return;
+ const items=[...menu.querySelectorAll("button")];if(!items.length)return;
+ e.preventDefault();
+ const i=items.indexOf(document.activeElement);
+ const next=e.key==="Home"?0:e.key==="End"?items.length-1
+  :e.key==="ArrowDown"?(i+1)%items.length:(i-1+items.length)%items.length;
+ items[next].focus()});
+window.addEventListener("resize",()=>closeSectionMenu());
+window.addEventListener("scroll",()=>closeSectionMenu(),{capture:true,passive:true});
 
 /* ---------- busca na árvore ---------- */
 function findSection(id){return file().sections.find(s=>s.id===id)}
@@ -164,6 +206,7 @@ function moduleHTML(m,editing,forExport){
   case "separator":return `<hr class="separator">`;
   default:return `<p style="${st}">${esc(m.text)}</p>`}}
 function render(){
+ closeSectionMenu();
  const sel=$("#fileSelect");sel.innerHTML=Object.keys(project.files).map(f=>
   `<option ${f===project.current?"selected":""}>${esc(f)}</option>`).join("");
  const secs=file().sections;
@@ -183,21 +226,17 @@ function render(){
     </div>`).join("")
    :`<div class="add-inside" data-add-row="${s.id}">+ Adicionar linha<br><small>escolher as colunas</small></div>`}
   </section>`).join("")
-  :`<div class="blank" id="blankAdd" role="button" tabindex="0" aria-label="Criar a primeira seção"><div class="plus">+</div><strong>Criar a primeira seção</strong></div>`)
+  :`<div class="blank" id="blankAdd" role="button" tabindex="0" aria-label="Criar a primeira seção" aria-haspopup="menu" aria-expanded="false"><div class="plus">+</div><strong>Criar a primeira seção</strong></div>`)
   +(secs.length
-   ?`<div class="add-row"><button class="add-section" id="addSectionBtn" type="button">+ Seção</button>
-     <button class="preset-btn" data-preset="header" type="button">Cabeçalho com menu</button>
-     <button class="preset-btn" data-preset="footer" type="button">Rodapé</button></div>`
-   :`<div class="preset-row"><span>Começar com:</span>
-     <button class="preset-btn" data-preset="header" type="button">Cabeçalho com menu</button>
-     <button class="preset-btn" data-preset="footer" type="button">Rodapé</button></div>`);
+   ?`<div class="add-row"><button class="add-section" id="addSectionBtn" type="button" aria-haspopup="menu" aria-expanded="false">+ Seção</button></div>`
+   :"");
  bindCanvas();renderPanel();renderOutline();save();updateHistoryButtons();
 }
 function bindCanvas(){
- const addBtn=$("#addSectionBtn");if(addBtn)addBtn.onclick=addSection;
- document.querySelectorAll("[data-preset]").forEach(b=>b.onclick=()=>addPreset(b.dataset.preset));
- const blank=$("#blankAdd");if(blank){blank.onclick=addSection;
-  blank.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();addSection()}}}
+ const addBtn=$("#addSectionBtn");
+ if(addBtn)addBtn.onclick=e=>{e.stopPropagation();openSectionMenu(addBtn)};
+ const blank=$("#blankAdd");if(blank){blank.onclick=e=>{e.stopPropagation();openSectionMenu(blank)};
+  blank.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openSectionMenu(blank)}}}
  document.querySelectorAll("[data-add-row]").forEach(el=>el.onclick=e=>{e.stopPropagation();
    panelMode={kind:"addRow",sectionId:el.dataset.addRow};renderPanel()});
  document.querySelectorAll("[data-add-module]").forEach(el=>el.onclick=e=>{e.stopPropagation();
