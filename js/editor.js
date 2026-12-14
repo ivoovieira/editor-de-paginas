@@ -1,5 +1,5 @@
 "use strict";
-/* Editor de Páginas v0.1.6 — editor visual HTML/CSS/JS, sem build.
+/* Editor de Páginas v0.1.7 — editor visual HTML/CSS/JS, sem build.
    Hierarquia: Seção azul > Linha verde (colunas) > Módulo preto. */
 const $=s=>document.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -127,12 +127,15 @@ function findModule(id){for(const s of file().sections)for(const r of s.rows)for
  const i=c.modules.findIndex(m=>m.id===id);if(i>=0)return{section:s,row:r,col:c,module:c.modules[i],index:i}}return{}}
 
 /* ---------- ajustes de caixa (todos os níveis) ---------- */
+const BOX_DEFAULTS={section:{w:100,maxW:"",minH:0,margin:0,padding:null},
+ row:{w:92,maxW:1100,minH:0,margin:0,padding:0},
+ col:{w:"",maxW:"",minH:0,margin:0,padding:6},
+ module:{w:"",maxW:"",minH:0,margin:0,padding:0}};
 function boxStyle(o,kind){
- const d={section:{w:100,maxW:"",minH:0,margin:0,padding:null},
-  row:{w:92,maxW:1100,minH:0,margin:0,padding:0},
-  col:{w:"",maxW:"",minH:0,margin:0,padding:6},
-  module:{w:"",maxW:"",minH:0,margin:0,padding:0}}[kind]||{};
- const v=(k,def)=>o[k]===undefined||o[k]===""?def:o[k];
+ const d=BOX_DEFAULTS[kind]||{};
+ /* undefined = nunca mexido, vale o padrão do nível (linha: 1100px).
+    "" = limpo de propósito pelo usuário, sem limite — não volta ao padrão. */
+ const v=(k,def)=>o[k]===undefined?def:o[k];
  const parts=[];
  const w=v("width",d.w); if(w!==""&&w!==null)parts.push(`width:${w}%`);
  const mw=v("maxWidth",d.maxW); if(mw!==""&&mw!==null&&+mw>0)parts.push(`max-width:${mw}px`);
@@ -148,32 +151,74 @@ function boxStyle(o,kind){
  if(o.align&&(kind==="row"||kind==="col"))parts.push(`text-align:${o.align}`);
  return parts.join(";")}
 function styleFields(o,kind){
- const num=(id,label,val,min,max)=>field(label,`<input type="number" id="${id}" value="${val??""}" min="${min}" max="${max}" placeholder="padrão">`);
+ const d=BOX_DEFAULTS[kind]||{};
+ const eff=(k,def)=>o[k]===undefined?def:o[k];
+ /* campo numérico com o padrão legível ao lado do rótulo e botão discreto
+    de restaurar, que só aparece quando o valor difere do padrão */
+ const num=(id,label,val,min,max,def,defLabel)=>{
+  const norm=v=>v===""||v===undefined||v===null?"":String(+v);
+  const differs=norm(val)!==norm(def)&&!(norm(val)==="0"&&norm(def)==="")&&!(norm(val)===""&&norm(def)==="0");
+  const ph=def===""?(id==="sMaxWidth"?"sem limite":"automática"):"padrão: "+def;
+  return `<label class="field"><span class="field-label">${label} <small>padrão: ${defLabel??(def===""?"sem limite":def)}</small></span>`
+   +`<span class="num-row"><input type="number" id="${id}" value="${val??""}" min="${min}" max="${max}" placeholder="${ph}">`
+   +`<button type="button" class="restore-btn" data-restore="${id}" data-default="${def}"`
+   +` title="Restaurar padrão (${defLabel??(def===""?"sem limite":def)})" aria-label="Restaurar padrão de ${label}" ${differs?"":"hidden"}>↺</button></span></label>`};
+ const maxW=eff("maxWidth",d.maxW);
+ const padDef=kind==="section"?(o.padYDefault??o.padY??32):d.padding;
+ const hint=kind==="row"
+  ?"A seção azul é largura total; a linha verde é o contêiner interno. Sem limite, ela abre até a largura da seção, respeitando a Largura (%)."
+  :"Apague o valor ou use Sem limite para a largura acompanhar o contêiner, respeitando a Largura (%).";
  return `<h3 class="panel-sub">Tamanho e espaçamento</h3>`
- +num("sWidth","Largura (%)",o.width,10,100)
- +num("sMaxWidth","Largura máxima (px)",o.maxWidth,0,2400)
- +num("sMinHeight","Altura mínima (px)",o.minHeight,0,1200)
- +num("sMargin","Margem (px)",o.margin,0,240)
- +num("sPadding",kind==="section"?"Padding vertical (px)":"Padding (px)",kind==="section"?(o.padding??o.padY):o.padding,0,240)
+ +num("sWidth","Largura (%)",eff("width",d.w),10,100,d.w,d.w===""?"automática":d.w)
+ +num("sMaxWidth","Largura máxima (px)",maxW,0,9999,d.maxW)
+ +`<div class="field-hint"><span>${hint}</span><button id="sMaxWidthNone" type="button" ${maxW===""?"disabled":""}>Sem limite</button></div>`
+ +num("sMinHeight","Altura mínima (px)",eff("minHeight",d.minH),0,1200,d.minH)
+ +num("sMargin","Margem (px)",eff("margin",d.margin),0,240,d.margin)
+ +num("sPadding",kind==="section"?"Padding vertical (px)":"Padding (px)",kind==="section"?(o.padding??o.padY??32):eff("padding",d.padding),0,240,padDef)
  +`<h3 class="panel-sub">Borda e fundo</h3>`
- +num("sBorderWidth","Largura da borda (px)",o.borderWidth,0,24)
+ +num("sBorderWidth","Largura da borda (px)",o.borderWidth??"",0,24,0)
  +field("Cor da borda",`<input type="color" id="sBorderColor" value="${esc(o.borderColor||"#d8dee8")}">`)
- +num("sBorderRadius","Raio dos cantos (px)",o.borderRadius,0,120)
+ +num("sBorderRadius","Raio dos cantos (px)",o.borderRadius??"",0,120,0)
  +(kind==="section"?"":field("Cor de fundo (opcional)",`<input type="color" id="sBg" value="${esc(o.bg||"#ffffff")}">`)
    +`<button id="sBgClear" type="button">Sem fundo</button>`)
  +((kind==="row"||kind==="col")?field("Alinhamento do conteúdo",
    `<select id="sAlign">${["left","center","right"].map(a=>`<option ${(o.align||"left")===a?"selected":""}>${a}</option>`).join("")}</select>`):"")}
 function bindStyleFields(o,kind){
- const on=(id,fn)=>{const el=$("#"+id);if(el)el.onchange=e=>{snapshot();fn(e.target.value);render()}};
+ /* aplica ao digitar, sem re-renderizar o painel (senão o foco se perde):
+    atualiza o estilo do elemento no canvas e o autosave; o render completo
+    acontece ao sair do campo. Snapshot uma vez por foco, para o Desfazer. */
  const numOrEmpty=v=>v===""?"":+v;
- on("sWidth",v=>o.width=numOrEmpty(v));on("sMaxWidth",v=>o.maxWidth=numOrEmpty(v));
- on("sMinHeight",v=>o.minHeight=numOrEmpty(v));on("sMargin",v=>o.margin=numOrEmpty(v));
- on("sPadding",v=>{o.padding=numOrEmpty(v);if(kind==="section"&&v!=="")o.padY=+v});
- on("sBorderWidth",v=>o.borderWidth=numOrEmpty(v));on("sBorderColor",v=>o.borderColor=v);
- on("sBorderRadius",v=>o.borderRadius=numOrEmpty(v));on("sBg",v=>o.bg=v);
- on("sAlign",v=>o.align=v);
- const clear=$("#sBgClear");if(clear)clear.onclick=()=>{snapshot();o.bg="";render()}}
-
+ const setters={
+  sWidth:v=>o.width=numOrEmpty(v),sMaxWidth:v=>o.maxWidth=numOrEmpty(v),
+  sMinHeight:v=>o.minHeight=numOrEmpty(v),sMargin:v=>o.margin=numOrEmpty(v),
+  sPadding:v=>{if(kind==="section"&&o.padYDefault===undefined)o.padYDefault=o.padY??32;
+   o.padding=numOrEmpty(v);if(kind==="section"&&v!=="")o.padY=+v},
+  sBorderWidth:v=>o.borderWidth=numOrEmpty(v),sBorderRadius:v=>o.borderRadius=numOrEmpty(v),
+  sBorderColor:v=>o.borderColor=v,sBg:v=>o.bg=v,sAlign:v=>o.align=v};
+ const norm=v=>v===""||v===undefined||v===null?"":String(+v);
+ const refreshRestore=(id,val)=>{
+  const btn=document.querySelector(`[data-restore="${id}"]`);if(!btn)return;
+  const def=btn.dataset.default;
+  btn.hidden=norm(val)===norm(def)||(norm(val)==="0"&&norm(def)==="")||(norm(val)===""&&norm(def)==="0");
+  if(id==="sMaxWidth"){const none=$("#sMaxWidthNone");if(none)none.disabled=val===""}};
+ const on=(id,fn)=>{const el=$("#"+id);if(!el)return;let snapped=false;
+  el.addEventListener("focus",()=>snapped=false);
+  el.addEventListener("input",e=>{if(!snapped){snapshot();snapped=true}
+   fn(e.target.value);refreshRestore(id,e.target.value);
+   const target=selected&&document.querySelector(`[data-kind="${kind}"][data-id="${selected.id}"]`);
+   if(target)target.style.cssText=(kind==="section"?`background:${esc(o.bg)};`:"")+boxStyle(o,kind);
+   save()});
+  el.addEventListener("change",e=>{if(!snapped)snapshot();fn(e.target.value);render()})};
+ Object.entries(setters).forEach(([id,fn])=>on(id,fn));
+ /* restaurar padrão só daquele campo, com Desfazer */
+ document.querySelectorAll("[data-restore]").forEach(btn=>{
+  btn.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();
+   const id=btn.dataset.restore,def=btn.dataset.default;
+   snapshot();setters[id](def);
+   if(id==="sPadding"&&kind==="section")o.padY=+def;
+   render()})});
+ const clear=$("#sBgClear");if(clear)clear.onclick=()=>{snapshot();o.bg="";render()};
+ const none=$("#sMaxWidthNone");if(none)none.onclick=()=>{snapshot();o.maxWidth="";render()}}
 /* ---------- render do canvas ---------- */
 function bar(kind,id,label,color){
  return `<div class="bar ${color}" data-bar="${kind}:${id}">
