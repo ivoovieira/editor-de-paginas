@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.7 — largura máxima da linha verde
+
+- A linha verde nasce com largura máxima padrão de 1100px, e o painel agora mostra esse valor em vez de um "padrão" vazio. Apagar o campo ou clicar em "Sem limite" remove o limite de verdade: a linha abre até a largura da seção azul, respeitando a Largura (%). Antes, apagar voltava escondido aos 1100px.
+- Largura máxima aplica ao digitar, no canvas, no código gerado/exportado e no autosave, nos quatro níveis (seção, linha, coluna e módulo), com a explicação no painel de que a seção azul é largura total e a linha verde é o contêiner interno.
+- Campos numéricos do painel (largura, largura máxima, altura, margem, padding, borda e raio, nos quatro níveis) mostram o valor padrão ao lado do rótulo e ganham um botão discreto ↺ de restaurar, que só aparece quando o valor difere do padrão e volta só aquele campo, com Desfazer.
+
 ## 0.1.6 — cabeçalho e rodapé no menu de criar seção
 
 - Os botões soltos "Cabeçalho com menu" e "Rodapé" saíram do canvas: a página vazia mostra só o retângulo tracejado centralizado, e com seções na página fica só o botão "+ Seção" embaixo da última. Clicar em qualquer um dos dois abre um menu com "Seção em branco", "Cabeçalho com menu" e "Rodapé", criando a mesma seção de antes. O menu fecha ao escolher, ao clicar fora ou com Esc.
