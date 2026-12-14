@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.8 — linha verde em projeto salvo antigo
+
+- Projeto salvo de versão anterior, com campos de caixa indefinidos, agora mostra no painel o valor efetivo de todos os campos numéricos (linha verde: Largura 92% e Largura máxima 1100px quando nunca mexidos), com o padrão legível ao lado do rótulo, em vez de campos vazios com placeholder "padrão".
+- Botão "Sem limite" sempre visível na largura máxima e novo botão "100% sem limite" na linha verde: Largura 100% sem limite encosta nas duas bordas da seção azul, sem sobra de poucos pixels (margens laterais zeradas, `max-width:none` e `box-sizing:border-box` no canvas e no código exportado).
+- Botão ↺ de restaurar padrão sempre visível ao lado de cada campo numérico, desabilitado quando o valor já é o padrão, para ser descobrível também em projeto antigo.
+- O painel da linha verde explica que a faixa azul acima e abaixo é o padding vertical da seção azul e que o ajuste fica selecionando a seção azul.
+- Atualização sem mistura de versões: CSS/JS com versão na URL, service worker buscando rede sem cache HTTP e recarregando uma vez quando a versão nova assume, para o painel novo não ficar preso em arquivo antigo.
+
 ## 0.1.7 — largura máxima da linha verde
 
 - A linha verde nasce com largura máxima padrão de 1100px, e o painel agora mostra esse valor em vez de um "padrão" vazio. Apagar o campo ou clicar em "Sem limite" remove o limite de verdade: a linha abre até a largura da seção azul, respeitando a Largura (%). Antes, apagar voltava escondido aos 1100px.
