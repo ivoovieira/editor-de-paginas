@@ -1,5 +1,5 @@
 "use strict";
-/* Editor de Páginas v0.1.7 — editor visual HTML/CSS/JS, sem build.
+/* Editor de Páginas v0.1.8 — editor visual HTML/CSS/JS, sem build.
    Hierarquia: Seção azul > Linha verde (colunas) > Módulo preto. */
 const $=s=>document.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -136,12 +136,16 @@ function boxStyle(o,kind){
  /* undefined = nunca mexido, vale o padrão do nível (linha: 1100px).
     "" = limpo de propósito pelo usuário, sem limite — não volta ao padrão. */
  const v=(k,def)=>o[k]===undefined?def:o[k];
- const parts=[];
+ const parts=["box-sizing:border-box"];
  const w=v("width",d.w); if(w!==""&&w!==null)parts.push(`width:${w}%`);
- const mw=v("maxWidth",d.maxW); if(mw!==""&&mw!==null&&+mw>0)parts.push(`max-width:${mw}px`);
+ const mw=v("maxWidth",d.maxW);
+ if(mw===""||mw===null)parts.push("max-width:none");
+ else if(+mw>0)parts.push(`max-width:${mw}px`);
  const mh=v("minHeight",d.minH); if(+mh>0)parts.push(`min-height:${mh}px`);
  const mg=v("margin",d.margin);
- if(kind==="section"||kind==="row")parts.push(`margin:${mg||0}px auto`);
+ if(kind==="section"||kind==="row"){
+  const full=+w>=100&&(mw===""||mw===null);
+  parts.push(`margin:${mg||0}px ${full?"0":"auto"}`)}
  else if(+mg)parts.push(`margin:${mg}px`);
  const pd=kind==="section"?(o.padding!==undefined?o.padding:(o.padY??32)):v("padding",d.padding);
  if(pd!==null&&pd!==undefined)parts.push(kind==="section"?`padding:${pd}px 0`:`padding:${pd}px`);
@@ -152,33 +156,39 @@ function boxStyle(o,kind){
  return parts.join(";")}
 function styleFields(o,kind){
  const d=BOX_DEFAULTS[kind]||{};
- const eff=(k,def)=>o[k]===undefined?def:o[k];
- /* campo numérico com o padrão legível ao lado do rótulo e botão discreto
-    de restaurar, que só aparece quando o valor difere do padrão */
+ /* projeto salvo antigo pode não ter os campos (undefined): o painel mostra
+    sempre o valor efetivo que está valendo, nunca um vazio escondendo padrão */
+ const eff=(k,def)=>o[k]===undefined?def:(o[k]===null?(k==="width"||k==="maxWidth"?"":def):o[k]);
+ /* campo numérico com o padrão legível ao lado do rótulo e botão de restaurar
+    sempre visível ao lado (desabilitado quando já está no padrão), para ser
+    descobrível mesmo em projeto antigo com campos indefinidos */
  const num=(id,label,val,min,max,def,defLabel)=>{
   const norm=v=>v===""||v===undefined||v===null?"":String(+v);
   const differs=norm(val)!==norm(def)&&!(norm(val)==="0"&&norm(def)==="")&&!(norm(val)===""&&norm(def)==="0");
-  const ph=def===""?(id==="sMaxWidth"?"sem limite":"automática"):"padrão: "+def;
+  const ph=(id==="sMaxWidth"&&val==="")?"sem limite":def===""?(id==="sMaxWidth"?"sem limite":"automática"):"padrão: "+def;
   return `<label class="field"><span class="field-label">${label} <small>padrão: ${defLabel??(def===""?"sem limite":def)}</small></span>`
    +`<span class="num-row"><input type="number" id="${id}" value="${val??""}" min="${min}" max="${max}" placeholder="${ph}">`
    +`<button type="button" class="restore-btn" data-restore="${id}" data-default="${def}"`
-   +` title="Restaurar padrão (${defLabel??(def===""?"sem limite":def)})" aria-label="Restaurar padrão de ${label}" ${differs?"":"hidden"}>↺</button></span></label>`};
+   +` title="Restaurar padrão (${defLabel??(def===""?"sem limite":def)})" aria-label="Restaurar padrão de ${label}" ${differs?"":"disabled"}>↺</button></span></label>`};
  const maxW=eff("maxWidth",d.maxW);
  const padDef=kind==="section"?(o.padYDefault??o.padY??32):d.padding;
+ const parentPad=kind==="row"?(findRow(o.id).section?.padY??10):null;
  const hint=kind==="row"
-  ?"A seção azul é largura total; a linha verde é o contêiner interno. Sem limite, ela abre até a largura da seção, respeitando a Largura (%)."
+  ?`A seção azul é largura total; a linha verde é o contêiner interno (padrão: 92% até 1100px). “100% sem limite” encosta nas duas bordas da seção. A faixa azul acima e abaixo é o padding vertical da seção azul (${parentPad}px): selecione a seção azul para ajustar.`
   :"Apague o valor ou use Sem limite para a largura acompanhar o contêiner, respeitando a Largura (%).";
  return `<h3 class="panel-sub">Tamanho e espaçamento</h3>`
  +num("sWidth","Largura (%)",eff("width",d.w),10,100,d.w,d.w===""?"automática":d.w)
  +num("sMaxWidth","Largura máxima (px)",maxW,0,9999,d.maxW)
- +`<div class="field-hint"><span>${hint}</span><button id="sMaxWidthNone" type="button" ${maxW===""?"disabled":""}>Sem limite</button></div>`
+ +`<div class="field-hint"><span>${hint}</span><span class="field-hint-actions">`
+ +(kind==="row"?`<button id="sFullWidth" type="button">100% sem limite</button>`:"")
+ +`<button id="sMaxWidthNone" type="button" ${maxW===""?"disabled":""}>${maxW===""?"Sem limite ✓":"Sem limite"}</button></span></div>`
  +num("sMinHeight","Altura mínima (px)",eff("minHeight",d.minH),0,1200,d.minH)
  +num("sMargin","Margem (px)",eff("margin",d.margin),0,240,d.margin)
- +num("sPadding",kind==="section"?"Padding vertical (px)":"Padding (px)",kind==="section"?(o.padding??o.padY??32):eff("padding",d.padding),0,240,padDef)
+ +num("sPadding",kind==="section"?"Padding vertical (px)":"Padding (px)",kind==="section"?((o.padding===""||o.padding==null)?(o.padY??32):o.padding):eff("padding",d.padding),0,240,padDef)
  +`<h3 class="panel-sub">Borda e fundo</h3>`
- +num("sBorderWidth","Largura da borda (px)",o.borderWidth??"",0,24,0)
+ +num("sBorderWidth","Largura da borda (px)",(o.borderWidth===""||o.borderWidth==null)?0:o.borderWidth,0,24,0)
  +field("Cor da borda",`<input type="color" id="sBorderColor" value="${esc(o.borderColor||"#d8dee8")}">`)
- +num("sBorderRadius","Raio dos cantos (px)",o.borderRadius??"",0,120,0)
+ +num("sBorderRadius","Raio dos cantos (px)",(o.borderRadius===""||o.borderRadius==null)?0:o.borderRadius,0,120,0)
  +(kind==="section"?"":field("Cor de fundo (opcional)",`<input type="color" id="sBg" value="${esc(o.bg||"#ffffff")}">`)
    +`<button id="sBgClear" type="button">Sem fundo</button>`)
  +((kind==="row"||kind==="col")?field("Alinhamento do conteúdo",
@@ -199,8 +209,9 @@ function bindStyleFields(o,kind){
  const refreshRestore=(id,val)=>{
   const btn=document.querySelector(`[data-restore="${id}"]`);if(!btn)return;
   const def=btn.dataset.default;
-  btn.hidden=norm(val)===norm(def)||(norm(val)==="0"&&norm(def)==="")||(norm(val)===""&&norm(def)==="0");
-  if(id==="sMaxWidth"){const none=$("#sMaxWidthNone");if(none)none.disabled=val===""}};
+  btn.disabled=norm(val)===norm(def)||(norm(val)==="0"&&norm(def)==="")||(norm(val)===""&&norm(def)==="0");
+  if(id==="sMaxWidth"){const none=$("#sMaxWidthNone");
+   if(none){none.disabled=val==="";none.textContent=val===""?"Sem limite ✓":"Sem limite"}}};
  const on=(id,fn)=>{const el=$("#"+id);if(!el)return;let snapped=false;
   el.addEventListener("focus",()=>snapped=false);
   el.addEventListener("input",e=>{if(!snapped){snapshot();snapped=true}
@@ -218,7 +229,8 @@ function bindStyleFields(o,kind){
    if(id==="sPadding"&&kind==="section")o.padY=+def;
    render()})});
  const clear=$("#sBgClear");if(clear)clear.onclick=()=>{snapshot();o.bg="";render()};
- const none=$("#sMaxWidthNone");if(none)none.onclick=()=>{snapshot();o.maxWidth="";render()}}
+ const none=$("#sMaxWidthNone");if(none)none.onclick=()=>{snapshot();o.maxWidth="";render()};
+ const full=$("#sFullWidth");if(full)full.onclick=()=>{snapshot();o.width=100;o.maxWidth="";render()}}
 /* ---------- render do canvas ---------- */
 function bar(kind,id,label,color){
  return `<div class="bar ${color}" data-bar="${kind}:${id}">
@@ -707,7 +719,10 @@ $("#downloadZipBtn").onclick=()=>{const a=document.createElement("a");
 
 /* ---------- offline / atualização ---------- */
 if("serviceWorker" in navigator&&location.protocol.startsWith("http")){
- navigator.serviceWorker.register("service-worker.js").then(reg=>{
+ const hadController=!!navigator.serviceWorker.controller;let reloading=false;
+ navigator.serviceWorker.addEventListener("controllerchange",()=>{
+  if(hadController&&!reloading){reloading=true;location.reload()}});
+ navigator.serviceWorker.register("service-worker.js").then(reg=>{reg.update().catch(()=>{});
   reg.addEventListener("updatefound",()=>{const sw=reg.installing;
    sw.addEventListener("statechange",()=>{
     if(sw.state==="installed"&&navigator.serviceWorker.controller)$("#updateBar").hidden=false})});
