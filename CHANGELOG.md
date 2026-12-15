@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.9 — cabeçalho maneiro e "+ módulo" discreto
+
+- A caixa branca "+ Adicionar módulo" não aparece mais dentro de coluna que já tem módulo (nem no cabeçalho/rodapé prontos): virou uma pílula flutuante discreta "+ módulo" abaixo da coluna, que só aparece ao passar o mouse, focar ou selecionar a coluna, sem empurrar o layout nem cobrir o conteúdo. Coluna realmente vazia continua com a caixa tracejada grande.
+- Barrinha flutuante com mais respiro acima do módulo, sem cobrir a logo, e as barrinhas dos níveis de fora somem ao passar o mouse num nível interno, para não empilhar três barrinhas no cabeçalho.
+- Preset "Cabeçalho com menu" refeito com as próprias ferramentas: logo clicável à esquerda, menu à direita com espaçamento maior e hover sublinhado, botão de ação branco em pílula ("Fale conosco") ao lado do menu, colunas com larguras próprias (24/54/22), alinhamento vertical centrado e altura enxuta no azul Chelsea editável. Continua seção azul, linha verde, colunas e módulos pretos editáveis, apagável com um X e com comentários no código.
+- Ajustes novos que o cabeçalho usa e ficam para qualquer módulo: peso da fonte (font-weight) no painel, botão respeitando cor de fundo, cor do texto, peso e raio dos cantos, largura da coluna valendo como flex de verdade e alinhamento vertical das colunas na linha verde (stretch/center/flex-start/flex-end), tudo refletindo no canvas, na prévia e no código exportado.
+
 ## 0.1.8 — linha verde em projeto salvo antigo
 
 - Projeto salvo de versão anterior, com campos de caixa indefinidos, agora mostra no painel o valor efetivo de todos os campos numéricos (linha verde: Largura 92% e Largura máxima 1100px quando nunca mexidos), com o padrão legível ao lado do rótulo, em vez de campos vazios com placeholder "padrão".

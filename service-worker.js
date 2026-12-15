@@ -1,5 +1,5 @@
-const CACHE = "editor-de-paginas-v0.1.8";
-const ASSETS = ["./", "index.html", "css/editor.css?v=0.1.8", "js/editor.js?v=0.1.8", "manifest.webmanifest", "icon.svg"];
+const CACHE = "editor-de-paginas-v0.1.9";
+const ASSETS = ["./", "index.html", "css/editor.css?v=0.1.9", "js/editor.js?v=0.1.9", "manifest.webmanifest", "icon.svg"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
 });
