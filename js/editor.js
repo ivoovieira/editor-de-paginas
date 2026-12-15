@@ -1,5 +1,5 @@
 "use strict";
-/* Editor de Páginas v0.1.8 — editor visual HTML/CSS/JS, sem build.
+/* Editor de Páginas v0.1.9 — editor visual HTML/CSS/JS, sem build.
    Hierarquia: Seção azul > Linha verde (colunas) > Módulo preto. */
 const $=s=>document.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -7,9 +7,10 @@ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&
 
 function mod(type,extra={}){return Object.assign({id:uid(),type,text:"",fontSize:16,color:"#17202b",align:"left"},extra)}
 function logoModule(extra={}){return mod("logo",Object.assign({text:"Minha marca",src:"",alt:"Minha marca",logoHeight:34,logoWidth:0,fontSize:18,fontWeight:600,color:"#ffffff"},extra))}
-function headerSection(){return{id:uid(),name:"Cabeçalho",bg:"#034694",padY:10,rows:[{id:uid(),cols:[
- {id:uid(),modules:[logoModule()]},
- {id:uid(),modules:[mod("menu",{items:[{label:"Início",href:"index.html"},{label:"Serviços",href:"servicos.html"},{label:"Sobre",href:"#sobre"},{label:"Contato",href:"#contato"}],gap:18,fontSize:15,fontWeight:500,color:"#ffffff"})]}
+function headerSection(){return{id:uid(),name:"Cabeçalho",bg:"#034694",padY:12,rows:[{id:uid(),alignItems:"center",cols:[
+ {id:uid(),width:24,minWidth:150,padding:0,modules:[logoModule({logoHeight:36,fontSize:20,fontWeight:700})]},
+ {id:uid(),width:54,minWidth:300,padding:0,modules:[mod("menu",{items:[{label:"Início",href:"index.html"},{label:"Serviços",href:"servicos.html"},{label:"Sobre",href:"#sobre"},{label:"Contato",href:"#contato"}],gap:28,fontSize:15,fontWeight:600,color:"#ffffff",align:"right"})]},
+ {id:uid(),width:22,minWidth:150,padding:0,modules:[mod("button",{text:"Fale conosco",href:"#contato",fontSize:14,fontWeight:700,color:"#034694",bg:"#ffffff",radius:999,padY:9,padX:18,align:"right"})]}
 ]}]}}
 function footerSection(){return{id:uid(),name:"Rodapé",bg:"#034694",padY:12,rows:[{id:uid(),cols:[
  {id:uid(),modules:[logoModule({logoHeight:24,fontSize:15})]},
@@ -138,6 +139,8 @@ function boxStyle(o,kind){
  const v=(k,def)=>o[k]===undefined?def:o[k];
  const parts=["box-sizing:border-box"];
  const w=v("width",d.w); if(w!==""&&w!==null)parts.push(`width:${w}%`);
+ if(kind==="col"&&w!==""&&w!==null)parts.push(`flex:0 1 ${w}%`);
+ if(kind==="col"&&+o.minWidth>0)parts.push(`min-width:${o.minWidth}px`);
  const mw=v("maxWidth",d.maxW);
  if(mw===""||mw===null)parts.push("max-width:none");
  else if(+mw>0)parts.push(`max-width:${mw}px`);
@@ -151,7 +154,7 @@ function boxStyle(o,kind){
  if(pd!==null&&pd!==undefined)parts.push(kind==="section"?`padding:${pd}px 0`:`padding:${pd}px`);
  if(+o.borderWidth>0)parts.push(`border:${o.borderWidth}px solid ${esc(o.borderColor||"#d8dee8")}`);
  if(+o.borderRadius>0)parts.push(`border-radius:${o.borderRadius}px`);
- if(o.bg&&kind!=="section")parts.push(`background:${esc(o.bg)}`);
+ if(o.bg&&kind!=="section"&&o.type!=="button")parts.push(`background:${esc(o.bg)}`);
  if(o.align&&(kind==="row"||kind==="col"))parts.push(`text-align:${o.align}`);
  return parts.join(";")}
 function styleFields(o,kind){
@@ -191,6 +194,8 @@ function styleFields(o,kind){
  +num("sBorderRadius","Raio dos cantos (px)",(o.borderRadius===""||o.borderRadius==null)?0:o.borderRadius,0,120,0)
  +(kind==="section"?"":field("Cor de fundo (opcional)",`<input type="color" id="sBg" value="${esc(o.bg||"#ffffff")}">`)
    +`<button id="sBgClear" type="button">Sem fundo</button>`)
+ +(kind==="row"?field("Alinhamento vertical das colunas",
+   `<select id="sAlignItems">${["stretch","center","flex-start","flex-end"].map(a=>`<option ${(o.alignItems||"stretch")===a?"selected":""}>${a}</option>`).join("")}</select>`):"")
  +((kind==="row"||kind==="col")?field("Alinhamento do conteúdo",
    `<select id="sAlign">${["left","center","right"].map(a=>`<option ${(o.align||"left")===a?"selected":""}>${a}</option>`).join("")}</select>`):"")}
 function bindStyleFields(o,kind){
@@ -204,7 +209,7 @@ function bindStyleFields(o,kind){
   sPadding:v=>{if(kind==="section"&&o.padYDefault===undefined)o.padYDefault=o.padY??32;
    o.padding=numOrEmpty(v);if(kind==="section"&&v!=="")o.padY=+v},
   sBorderWidth:v=>o.borderWidth=numOrEmpty(v),sBorderRadius:v=>o.borderRadius=numOrEmpty(v),
-  sBorderColor:v=>o.borderColor=v,sBg:v=>o.bg=v,sAlign:v=>o.align=v};
+  sBorderColor:v=>o.borderColor=v,sBg:v=>o.bg=v,sAlign:v=>o.align=v,sAlignItems:v=>o.alignItems=v};
  const norm=v=>v===""||v===undefined||v===null?"":String(+v);
  const refreshRestore=(id,val)=>{
   const btn=document.querySelector(`[data-restore="${id}"]`);if(!btn)return;
@@ -241,7 +246,7 @@ function bar(kind,id,label,color){
   <button data-act="dup" title="Duplicar">⧉</button>
   <button data-act="del" title="Apagar ${label}">✕</button></div>`}
 function moduleHTML(m,editing,forExport){
- const st=`font-size:${m.fontSize||16}px;color:${esc(m.color||"#17202b")};text-align:${m.align||"left"}`;
+ const st=`font-size:${m.fontSize||16}px;font-weight:${m.fontWeight||400};color:${esc(m.color||"#17202b")};text-align:${m.align||"left"}`;
  const ed=editing?'contenteditable="true" spellcheck="false"':"";
  switch(m.type){
   case "title":return `<h2 ${ed} data-text style="${st};margin:.2em 0">${esc(m.text)}</h2>`;
@@ -254,7 +259,7 @@ function moduleHTML(m,editing,forExport){
      :`<span class="logo-text" style="font-size:${m.fontSize||18}px;font-weight:${m.fontWeight||600};color:${esc(m.color||"#ffffff")}">${esc(m.text||"Minha marca")}</span>`;
    return `<span class="logo-wrap" ${editing?'data-logo title="Clique para enviar ou trocar a logo"':""} style="text-align:${m.align||"left"}">${inner}</span>`}
   case "image":return `<img class="img-module" src="${esc(forExport?exportSrc(m):(m.src||"https://placehold.co/800x450/e8eef6/034694?text=Imagem"))}" alt="${esc(m.alt||"")}">`;
-  case "button":return `<div style="text-align:${m.align||"left"}"><a class="btn-module" href="${esc(normalizeHref(m.href||"#"))}" style="font-size:${m.fontSize||16}px">${esc(m.text||"Botão")}</a></div>`;
+  case "button":return `<div style="text-align:${m.align||"left"}"><a class="btn-module" href="${esc(normalizeHref(m.href||"#"))}" style="font-size:${m.fontSize||16}px;font-weight:${m.fontWeight||700};background:${esc(m.bg||"#034694")};color:${esc(m.color&&m.color!=="#17202b"?m.color:"#ffffff")};border-radius:${m.radius??8}px;padding:${m.padY??11}px ${m.padX??20}px">${esc(m.text||"Botão")}</a></div>`;
   case "menu":return `<nav class="menu-module" style="gap:${m.gap||24}px;justify-content:${m.align==="left"?"flex-start":m.align==="center"?"center":"flex-end"}">${(m.items||[]).map(i=>
     `<a href="${esc(normalizeHref(i.href))}" style="font-size:${m.fontSize||16}px;font-weight:${m.fontWeight||500};color:${esc(m.color||"#17202b")}">${esc(i.label)}</a>`).join("")}</nav>`;
   case "accordion":return (m.items||[]).map((i,idx)=>`<div class="accordion-item">
@@ -274,11 +279,13 @@ function render(){
    ${s.rows.length?s.rows.map(r=>`
     <div class="ed-row ${selected?.id===r.id?"selected":""}" data-kind="row" data-id="${r.id}" style="${boxStyle(r,"row")}">
      ${bar("row",r.id,"linha","green")}
-     <div class="ed-cols">${r.cols.map(c=>`
+     <div class="ed-cols" style="align-items:${esc(r.alignItems||"stretch")}">${r.cols.map(c=>`
       <div class="ed-col ${c.modules.length?"has-modules":"empty"} ${selected?.id===c.id?"selected":""}" data-kind="col" data-id="${c.id}" style="${boxStyle(c,"col")}">
        ${c.modules.map(m=>`<div class="ed-module ${selected?.id===m.id?"selected":""}" data-kind="module" data-type="${m.type}" data-id="${m.id}" style="${boxStyle(m,"module")}">
          ${bar("module",m.id,"módulo","dark")}${moduleHTML(m,true)}</div>`).join("")}
-       <div class="add-module" data-add-module="${c.id}">+ Adicionar módulo</div>
+       ${c.modules.length
+         ?`<div class="add-module add-module-mini" data-add-module="${c.id}" role="button" tabindex="0" title="Adicionar outro módulo nesta coluna">+ módulo</div>`
+         :`<div class="add-module" data-add-module="${c.id}" role="button" tabindex="0">+ Adicionar módulo</div>`}
       </div>`).join("")}</div>
     </div>`).join("")
    :`<div class="add-inside" data-add-row="${s.id}">+ Adicionar linha<br><small>escolher as colunas</small></div>`}
@@ -296,8 +303,10 @@ function bindCanvas(){
   blank.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();openSectionMenu(blank)}}}
  document.querySelectorAll("[data-add-row]").forEach(el=>el.onclick=e=>{e.stopPropagation();
    panelMode={kind:"addRow",sectionId:el.dataset.addRow};renderPanel()});
- document.querySelectorAll("[data-add-module]").forEach(el=>el.onclick=e=>{e.stopPropagation();
-   panelMode={kind:"addModule",colId:el.dataset.addModule};renderPanel()});
+ document.querySelectorAll("[data-add-module]").forEach(el=>{
+   const open=e=>{e.stopPropagation();panelMode={kind:"addModule",colId:el.dataset.addModule};renderPanel()};
+   el.onclick=open;
+   el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();open(e)}}});
  document.querySelectorAll("[data-kind]").forEach(el=>el.addEventListener("click",e=>{
    if(e.target.closest(".bar")||e.target.closest("[data-add-module]")||e.target.closest("[data-add-row]"))return;
    e.stopPropagation();
@@ -379,7 +388,7 @@ function renderPanel(){
   p.querySelectorAll("[data-module]").forEach(b=>b.onclick=()=>{
    snapshot();const type=b.dataset.module;
    const defaults={title:{text:"Novo título",fontSize:32},text:{text:"Novo texto. Clique para editar."},
-    button:{text:"Botão",href:"#"},image:{src:"",alt:"Imagem"},
+    button:{text:"Botão",href:"#",color:"#ffffff",fontWeight:700},image:{src:"",alt:"Imagem"},
     logo:{text:"Minha marca",src:"",alt:"Minha marca",logoHeight:34,logoWidth:0,fontSize:18,fontWeight:600},menu:{items:[{label:"Início",href:"index.html"},{label:"Serviços",href:"servicos.html"}],gap:24},
     accordion:{items:[{title:"Pergunta",body:"Resposta."}]},separator:{}};
    const m=mod(type,defaults[type]);findCol(panelMode.colId).col.modules.push(m);
@@ -435,13 +444,16 @@ function renderSettings(p){
    ${field("Texto alternativo da logo",`<input id="fAlt" value="${esc(m.alt||"")}">`)}
    ${field("Altura da logo (px)",`<input type="number" id="fLogoHeight" value="${m.logoHeight||34}" min="14" max="160">`)}
    ${field("Largura da logo (px, 0 = automática)",`<input type="number" id="fLogoWidth" value="${m.logoWidth||0}" min="0" max="480">`)}`;
- if(m.type==="button")extra=field("Destino do link",`<input id="fHref" value="${esc(m.href||"#")}" placeholder="#secao ou servicos.html">`);
+ if(m.type==="button")extra=field("Destino do link",`<input id="fHref" value="${esc(m.href||"#")}" placeholder="#secao ou servicos.html">`)
+   +field("Raio dos cantos do botão (px)",`<input type="number" id="fBtnRadius" value="${m.radius??8}" min="0" max="999">`)
+   +`<p>A cor de fundo do botão fica em “Cor de fundo”, em Borda e fundo, aqui embaixo.</p>`;
  if(m.type==="menu")extra=field("Espaço entre menus (px)",`<input type="number" id="fGap" value="${m.gap||24}" min="0" max="80">`)
    +field("Itens (rótulo | destino, um por linha)",`<textarea id="fItems" rows="5">${esc((m.items||[]).map(i=>i.label+" | "+i.href).join("\n"))}</textarea>`);
  if(m.type==="accordion")extra=field("Itens (título | texto, um por linha)",`<textarea id="fAcc" rows="5">${esc((m.items||[]).map(i=>i.title+" | "+i.body).join("\n"))}</textarea>`);
  p.innerHTML=`<h2>Módulo: ${esc(m.type)}</h2>
   ${["title","text","button"].includes(m.type)?field("Texto",`<input id="fText" value="${esc(m.text||"")}">`):""}
   ${field("Tamanho da fonte (px)",`<input type="number" id="fFont" value="${m.fontSize||16}" min="10" max="96">`)}
+  ${field("Peso da fonte (font-weight)",`<select id="fWeight">${[400,500,600,700,800].map(w=>`<option ${(+m.fontWeight||400)===w?"selected":""}>${w}</option>`).join("")}</select>`)}
   ${field("Cor do texto",`<input type="color" id="fColor" value="${esc(m.color||"#17202b")}">`)}
   ${field("Alinhamento",`<select id="fAlign">${["left","center","right"].map(a=>
     `<option ${m.align===a?"selected":""}>${a}</option>`).join("")}</select>`)}
@@ -451,6 +463,7 @@ function renderSettings(p){
  $("#fCode").onclick=()=>openCode("module",id);bindStyleFields(m,"module");
  const on=(sel,fn)=>{const el=$(sel);if(el)el.onchange=e=>{snapshot();fn(e.target.value);render()}};
  on("#fText",v=>m.text=v);on("#fFont",v=>m.fontSize=+v||16);on("#fColor",v=>m.color=v);
+ on("#fWeight",v=>m.fontWeight=+v||400);on("#fBtnRadius",v=>m.radius=Math.max(0,+v||0));
  on("#fAlign",v=>m.align=v);on("#fSrc",v=>m.src=v);on("#fAlt",v=>m.alt=v);
  on("#fHref",v=>m.href=normalizeHref(v));on("#fGap",v=>m.gap=+v||0);
  on("#fItems",v=>m.items=v.split("\n").filter(Boolean).map(l=>{const[a,b]=l.split("|");
@@ -580,10 +593,10 @@ function pageHTML(name,forExport){
   lines.push(`<section style="background:${esc(s.bg)};${boxStyle(s,"section")}">`);
   s.rows.forEach((r,ri)=>{
    push(r.id,`  <!-- Linha ${ri+1}: ${r.cols.length} ${r.cols.length===1?"coluna":"colunas"} -->`);
-   lines.push(`  <div style="${boxStyle(r,"row")};display:flex;gap:18px;flex-wrap:wrap">`);
+   lines.push(`  <div style="${boxStyle(r,"row")};display:flex;gap:18px;flex-wrap:wrap;align-items:${esc(r.alignItems||"stretch")}">`);
    r.cols.forEach((c,ci)=>{
     push(c.id,`    <!-- Coluna ${ci+1} -->`);
-    lines.push(`    <div style="flex:1;min-width:220px;${boxStyle(c,"col")}">`);
+    lines.push(`    <div style="flex:1;min-width:${c.minWidth||220}px;${boxStyle(c,"col")}">`);
     c.modules.forEach(m=>{
      push(m.id,`      <!-- Módulo: ${MODULE_LABEL[m.type]||m.type} -->`);
      const ms=boxStyle(m,"module");
@@ -617,8 +630,10 @@ $("#closeCodeBtn").onclick=()=>$("#codeDialog").close();
 const EXPORT_CSS=`body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#17202b}
 .menu-module{display:flex;flex-wrap:wrap;justify-content:flex-end}
 .menu-module a{color:inherit;text-decoration:none;font-weight:500}
+.menu-module a:hover{text-decoration:underline;text-underline-offset:5px}
 .logo-wrap{display:inline-flex;align-items:center}.logo-module{display:block;max-width:100%;object-fit:contain}.logo-text{letter-spacing:-.01em}
-.btn-module{display:inline-block;background:#034694;color:#fff;padding:11px 20px;border-radius:8px;text-decoration:none;font-weight:700}
+.btn-module{display:inline-block;background:#034694;color:#fff;padding:11px 20px;border-radius:8px;text-decoration:none;font-weight:700;transition:filter .15s ease}
+.btn-module:hover{filter:brightness(1.12)}
 .img-module{max-width:100%;border-radius:10px;display:block}
 .accordion-item{border:1px solid #d8dee8;border-radius:10px;margin:8px 0}
 .accordion-item>button{width:100%;text-align:left;border:0;background:#f7f9fc;font-weight:700;padding:13px;cursor:pointer}
