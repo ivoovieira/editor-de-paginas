@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.10 — código editável e alinhamento da logo
+
+- Alinhamento da logo funcionando de verdade: `left`, `center` e `right` movem a imagem e o texto da marca dentro da coluna, no canvas, na prévia e no código exportado (antes o `text-align` caía num elemento flex e não movia nada).
+- A tela "Código gerado" virou editor de código: área de edição com números de linha, trecho do elemento selecionado destacado ao abrir, e botões Aplicar, Restaurar código original, Desfazer e Fechar.
+- Aplicar valida o HTML antes: código quebrado (tag sem fechar, fechamento trocado) é recusado com o erro e a linha, sem aplicar e sem perder a edição. Código válido é relido para o modelo seção/linha/coluna/módulo e reflete no canvas, no salvamento local, na prévia e na exportação, entrando no Desfazer/Refazer.
+- Proteção contra perda silenciosa: se a releitura for simplificar algo (tag ou style fora do vocabulário do editor, seção ou módulo faltando), o modal avisa o que se perde e só aplica no segundo clique, "Aplicar mesmo assim". Restaurar volta ao código de antes de abrir a tela e também é desfazível.
+
 ## 0.1.9 — cabeçalho maneiro e "+ módulo" discreto
 
 - A caixa branca "+ Adicionar módulo" não aparece mais dentro de coluna que já tem módulo (nem no cabeçalho/rodapé prontos): virou uma pílula flutuante discreta "+ módulo" abaixo da coluna, que só aparece ao passar o mouse, focar ou selecionar a coluna, sem empurrar o layout nem cobrir o conteúdo. Coluna realmente vazia continua com a caixa tracejada grande.
