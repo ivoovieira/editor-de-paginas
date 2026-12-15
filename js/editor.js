@@ -1,5 +1,5 @@
 "use strict";
-/* Editor de Páginas v0.1.9 — editor visual HTML/CSS/JS, sem build.
+/* Editor de Páginas v0.1.10 — editor visual HTML/CSS/JS, sem build.
    Hierarquia: Seção azul > Linha verde (colunas) > Módulo preto. */
 const $=s=>document.querySelector(s);
 const uid=()=>Math.random().toString(36).slice(2,9);
@@ -257,7 +257,8 @@ function moduleHTML(m,editing,forExport){
    const inner=src
      ?`<img class="logo-module" src="${esc(src)}" alt="${esc(m.alt||m.text||"Logo")}" style="height:${h}px;${w}">`
      :`<span class="logo-text" style="font-size:${m.fontSize||18}px;font-weight:${m.fontWeight||600};color:${esc(m.color||"#ffffff")}">${esc(m.text||"Minha marca")}</span>`;
-   return `<span class="logo-wrap" ${editing?'data-logo title="Clique para enviar ou trocar a logo"':""} style="text-align:${m.align||"left"}">${inner}</span>`}
+   const justify=m.align==="center"?"center":m.align==="right"?"flex-end":"flex-start";
+   return `<div class="logo-wrap" ${editing?'data-logo title="Clique para enviar ou trocar a logo"':""} style="display:flex;align-items:center;justify-content:${justify};text-align:${m.align||"left"}">${inner}</div>`}
   case "image":return `<img class="img-module" src="${esc(forExport?exportSrc(m):(m.src||"https://placehold.co/800x450/e8eef6/034694?text=Imagem"))}" alt="${esc(m.alt||"")}">`;
   case "button":return `<div style="text-align:${m.align||"left"}"><a class="btn-module" href="${esc(normalizeHref(m.href||"#"))}" style="font-size:${m.fontSize||16}px;font-weight:${m.fontWeight||700};background:${esc(m.bg||"#034694")};color:${esc(m.color&&m.color!=="#17202b"?m.color:"#ffffff")};border-radius:${m.radius??8}px;padding:${m.padY??11}px ${m.padX??20}px">${esc(m.text||"Botão")}</a></div>`;
   case "menu":return `<nav class="menu-module" style="gap:${m.gap||24}px;justify-content:${m.align==="left"?"flex-start":m.align==="center"?"center":"flex-end"}">${(m.items||[]).map(i=>
@@ -611,27 +612,405 @@ function exportedFile(name){
  return `<!doctype html>\n<html lang="pt-BR">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>${esc(title)}</title>\n<link rel="stylesheet" href="style.css">\n</head>\n<body>\n${body}\n<script src="script.js"><\/script>\n</body>\n</html>\n`;
 }
 const EXPORT_HEADER_LINES=9;
+/* ---------- código gerado editável ----------
+   O modal mostra o HTML exportado do arquivo e deixa editar direto.
+   Aplicar relê o HTML de volta para o modelo seção azul > linha verde >
+   coluna > módulo preto, preservando ids pela posição. O que relê bem:
+   textos, links, imagens/logo, menu, sanfona e os styles que o painel
+   conhece (largura, largura máxima, margem, padding, borda, raio, fundo,
+   fonte, cor, alinhamento). O que não relê: tags/classes/estilos fora
+   desse vocabulário são simplificados — nesses casos o modal avisa antes
+   e só aplica no segundo clique ("Aplicar mesmo assim"). */
+let codeSession=null;
+const CODE_VOID=new Set(["area","base","br","col","embed","hr","img","input","link","meta","param","source","track","wbr"]);
+function validateHTML(code){
+ const errors=[];const stack=[];
+ if(!/<!doctype\s+html/i.test(code))errors.push("Falta o <!doctype html> no começo.");
+ const re=/<!--[\s\S]*?-->|<!doctype[^>]*>|<\/?[a-zA-Z][a-zA-Z0-9-]*((?:"[^"]*")|(?:'[^']*')|[^'">])*\/?>/g;
+ let m,lastIndex=0;
+ const lineAt=idx=>code.slice(0,idx).split("\n").length;
+ while((m=re.exec(code))){
+  const between=code.slice(lastIndex,m.index);
+  if(/<[a-zA-Z/!]/.test(between))errors.push("Linha "+lineAt(lastIndex+between.search(/<[a-zA-Z/!]/))+": tag malformada ou comentário sem fechar.");
+  lastIndex=re.lastIndex;
+  const tag=m[0];
+  if(tag.startsWith("<!--")||/^<!doctype/i.test(tag))continue;
+  const name=/^<\/?([a-zA-Z][a-zA-Z0-9-]*)/.exec(tag)[1].toLowerCase();
+  const closing=tag.startsWith("</");
+  const selfClose=/\/>$/.test(tag)||CODE_VOID.has(name);
+  if(closing){
+   const top=stack[stack.length-1];
+   if(!top)errors.push("Linha "+lineAt(m.index)+": fechamento </"+name+"> sem abertura correspondente.");
+   else if(top.name!==name)errors.push("Linha "+lineAt(m.index)+": esperado </"+top.name+"> (aberto na linha "+top.line+"), encontrado </"+name+">.");
+   else stack.pop();
+  }else if(!selfClose){
+   stack.push({name,line:lineAt(m.index)});
+   if(name==="script"||name==="style"){
+    const close=code.toLowerCase().indexOf("</"+name,re.lastIndex);
+    if(close<0){errors.push("Linha "+lineAt(m.index)+": <"+name+"> sem fechamento.");break}
+    re.lastIndex=close;
+   }
+  }
+ }
+ const tail=code.slice(lastIndex);
+ if(/<[a-zA-Z/!]/.test(tail))errors.push("Tag malformada no fim do código.");
+ stack.forEach(t=>errors.push("Linha "+t.line+": <"+t.name+"> aberto e nunca fechado."));
+ ["html","head","body"].forEach(t=>{
+  if(!new RegExp("<"+t+"[\\s>]","i").test(code))errors.push("Falta a tag <"+t+">.");
+  if(!new RegExp("</"+t+">","i").test(code))errors.push("Falta o fechamento </"+t+">.")});
+ return errors;
+}
+function styleMap(el){
+ const out={};const raw=el&&el.getAttribute?el.getAttribute("style")||"":"";
+ raw.split(";").forEach(part=>{const i=part.indexOf(":");
+  if(i>0)out[part.slice(0,i).trim().toLowerCase()]=part.slice(i+1).trim()});
+ return out;
+}
+const CODE_KNOWN_STYLE=new Set(["box-sizing","width","max-width","min-width","min-height","margin","padding","border","border-radius","background","background-color","text-align","display","flex","flex-wrap","gap","align-items","justify-content","font-size","font-weight","color","line-height","height","object-fit","letter-spacing","text-decoration"]);
+function noteUnknownStyle(el,warnings){
+ Object.keys(styleMap(el)).forEach(p=>{
+  if(!CODE_KNOWN_STYLE.has(p))warnings.add("O style \""+p+"\" não é um ajuste que o editor conhece e será simplificado ao reler.")});
+}
+const pxNum=v=>{const n=parseFloat(v);return Number.isFinite(n)?n:null};
+function applyBoxFromStyle(o,el,kind,warnings){
+ if(!el)return;noteUnknownStyle(el,warnings);
+ const st=styleMap(el);
+ if(st.width&&st.width.endsWith("%"))o.width=pxNum(st.width);
+ if(st["max-width"]!==undefined)o.maxWidth=st["max-width"]==="none"?"":pxNum(st["max-width"]);
+ if(st["min-height"]!==undefined)o.minHeight=pxNum(st["min-height"])||0;
+ if(st.margin!==undefined)o.margin=pxNum(st.margin)||0;
+ if(st.padding!==undefined){
+  const pad=pxNum(st.padding)||0;
+  if(kind==="section"){o.padY=pad;o.padding=pad}else o.padding=pad;
+ }
+ if(st.border!==undefined){
+  const bm=/([\d.]+)px\s+\w+\s+(.+)/.exec(st.border);
+  if(bm){o.borderWidth=+bm[1];o.borderColor=bm[2].trim()}else if(st.border==="none"||st.border==="0")o.borderWidth=0;
+ }
+ if(st["border-radius"]!==undefined&&kind!=="button")o.borderRadius=pxNum(st["border-radius"])||0;
+ if((kind==="row"||kind==="col")&&st["text-align"])o.align=st["text-align"];
+}
+function applyFontFromStyle(o,el){
+ if(!el)return;const st=styleMap(el);
+ if(st["font-size"])o.fontSize=pxNum(st["font-size"])||o.fontSize;
+ if(st["font-weight"])o.fontWeight=parseInt(st["font-weight"],10)||o.fontWeight;
+ if(st.color)o.color=st.color;
+ if(st["text-align"])o.align=st["text-align"];
+}
+function alignFromJustify(v,fallback){
+ return v==="center"?"center":v==="flex-end"||v==="end"||v==="right"?"right":v==="flex-start"||v==="start"||v==="left"?"left":fallback;
+}
+function parseModuleGroup(els,old,warnings){
+ /* desembrulha a div de caixa do módulo, quando ela é só o embrulho */
+ let boxEl=null,inner=els;
+ if(els.length===1&&els[0].tagName==="DIV"&&!els[0].className
+    &&els[0].children.length>=1
+    &&[...els[0].children].every(ch=>ch.classList.contains("accordion-item"))){
+  boxEl=els[0];inner=[...els[0].children];
+ }else if(els.length===1&&els[0].tagName==="DIV"&&!els[0].className&&els[0].children.length===1
+    &&!els[0].querySelector(":scope > a.btn-module")){
+  boxEl=els[0];inner=[els[0].children[0]];
+ }
+ const el=inner[0];
+ if(!el){warnings.add("Um módulo vazio foi ignorado ao reler.");return null}
+ const finish=m=>{
+  if(boxEl)applyBoxFromStyle(m,boxEl,"module",warnings);
+  return m;
+ };
+ const base=(type,extra)=>Object.assign(
+  old&&old.type===type?JSON.parse(JSON.stringify(old)):mod(type),{type},extra||{});
+ if(el.classList.contains("logo-wrap")||(old&&old.type==="logo"&&(el.tagName==="IMG"||el.tagName==="SPAN"||el.tagName==="DIV"))){
+  const wrap=el.classList.contains("logo-wrap")?el:boxEl;
+  const img=el.tagName==="IMG"?el:el.querySelector("img");
+  const span=el.querySelector?el.querySelector(".logo-text,span"):null;
+  const m=base("logo");
+  const st=styleMap(wrap);
+  m.align=alignFromJustify(st["justify-content"],st["text-align"]||m.align||"left");
+  if(img){
+   const src=img.getAttribute("src")||"";
+   m.src=(old&&old.src&&old.src.startsWith("data:")&&src.startsWith("assets/"))?old.src:src;
+   m.alt=img.getAttribute("alt")||m.alt||"";
+   const ist=styleMap(img);
+   if(ist.height)m.logoHeight=pxNum(ist.height)||m.logoHeight;
+   m.logoWidth=ist.width?pxNum(ist.width)||0:0;
+   noteUnknownStyle(img,warnings);
+  }else if(span){
+   m.src="";m.text=span.textContent.trim();applyFontFromStyle(m,span);
+  }
+  if(wrap&&wrap!==boxEl)noteUnknownStyle(wrap,warnings);
+  return finish(m);
+ }
+ if(el.tagName==="NAV"||el.classList.contains("menu-module")){
+  const m=base("menu");const st=styleMap(el);
+  m.gap=pxNum(st.gap)||m.gap||24;
+  m.align=alignFromJustify(st["justify-content"],m.align||"right");
+  m.items=[...el.querySelectorAll("a")].map(a=>({label:a.textContent.trim(),href:a.getAttribute("href")||"#"}));
+  const first=el.querySelector("a");if(first)applyFontFromStyle(m,first);
+  noteUnknownStyle(el,warnings);
+  return finish(m);
+ }
+ const btnA=el.tagName==="A"?el:el.querySelector?el.querySelector(":scope > a.btn-module, :scope > a"):null;
+ if(btnA&&(btnA.classList.contains("btn-module")||(old&&old.type==="button"))){
+  const m=base("button");
+  m.text=btnA.textContent.trim();m.href=btnA.getAttribute("href")||"#";
+  applyFontFromStyle(m,btnA);
+  const st=styleMap(btnA);
+  if(st.background)m.bg=st.background;
+  if(st["background-color"])m.bg=st["background-color"];
+  if(st["border-radius"])m.radius=pxNum(st["border-radius"])??m.radius;
+  if(st.padding){const parts=st.padding.split(/\s+/).map(pxNum);
+   if(parts[0]!==null)m.padY=parts[0];if(parts[1]!==null&&parts[1]!==undefined)m.padX=parts[1]}
+  const wrapSt=styleMap(el.tagName==="A"?boxEl:el);
+  m.align=alignFromJustify(wrapSt["justify-content"],wrapSt["text-align"]||m.align||"left");
+  noteUnknownStyle(btnA,warnings);
+  return finish(m);
+ }
+ if(inner.every(e=>e.classList&&e.classList.contains("accordion-item"))){
+  const m=base("accordion");
+  m.items=inner.map(item=>({
+   title:(item.querySelector("button")||{}).textContent?.trim()||"",
+   body:(item.querySelector(".accordion-body")||{}).textContent?.trim()||""}));
+  return finish(m);
+ }
+ if(el.tagName==="IMG"){
+  const m=base("image");const src=el.getAttribute("src")||"";
+  m.src=(old&&old.src&&old.src.startsWith("data:")&&src.startsWith("assets/"))?old.src:src;
+  m.alt=el.getAttribute("alt")||"";
+  noteUnknownStyle(el,warnings);
+  return finish(m);
+ }
+ if(/^H[1-6]$/.test(el.tagName)){
+  const m=base("title");m.text=el.textContent.trim();applyFontFromStyle(m,el);
+  noteUnknownStyle(el,warnings);return finish(m);
+ }
+ if(el.tagName==="HR"){return finish(base("separator"))}
+ if(el.tagName==="P"||el.tagName==="DIV"||el.tagName==="SPAN"){
+  const m=base("text");m.text=el.textContent.trim();applyFontFromStyle(m,el);
+  noteUnknownStyle(el,warnings);return finish(m);
+ }
+ warnings.add("A tag <"+el.tagName.toLowerCase()+"> não é um módulo conhecido; ela vira um módulo de texto com o conteúdo dela.");
+ const m=base("text");m.text=el.textContent.trim();
+ return finish(m);
+}
+function parseEditedCode(code){
+ const errors=validateHTML(code);
+ if(errors.length)return{errors,warnings:[]};
+ const warnings=new Set();
+ const doc=new DOMParser().parseFromString(code,"text/html");
+ if(!doc.body)return{errors:["Não consegui ler o <body> desse código."],warnings:[]};
+ if(doc.querySelector("style"))warnings.add("Há uma tag <style> no código; o editor não relê CSS solto e ela será simplificada (o style.css exportado continua o padrão).");
+ doc.querySelectorAll("script").forEach(s=>{
+  if((s.getAttribute("src")||"")!=="script.js")warnings.add("Há um <script> fora do padrão script.js; ele não é relido para o modelo e será simplificado.")});
+ if(!doc.querySelector('link[href="style.css"]'))warnings.add("O link para style.css sumiu; ao exportar ele volta, porque os arquivos compartilham o mesmo CSS.");
+ const old=file();
+ const oldModules=[];
+ old.sections.forEach(s=>s.rows.forEach(r=>r.cols.forEach(c=>c.modules.forEach(m=>oldModules.push(m)))));
+ let moduleIndex=0;
+ const sections=[];let pendingName=null;
+ const elementChildren=node=>[...node.children];
+ for(const node of doc.body.childNodes){
+  if(node.nodeType===8){
+   const mm=/Seção:\s*(.+)/.exec(node.textContent);if(mm)pendingName=mm[1].trim();
+   continue;
+  }
+  if(node.nodeType!==1)continue;
+  if(node.tagName==="SCRIPT")continue;
+  if(node.tagName!=="SECTION"){
+   warnings.add("Há conteúdo fora de uma <section> ("+node.tagName.toLowerCase()+"); ele será colocado numa seção nova para não se perder.");
+  }
+  const si=sections.length;const oldS=old.sections[si];
+  const s=oldS?JSON.parse(JSON.stringify(oldS)):{id:uid(),name:pendingName||("Seção "+(si+1)),bg:"#ffffff",padY:40,rows:[]};
+  s.name=pendingName||s.name||("Seção "+(si+1));pendingName=null;
+  const sst=styleMap(node);
+  if(sst.background)s.bg=sst.background;
+  if(sst["background-color"])s.bg=sst["background-color"];
+  applyBoxFromStyle(s,node,"section",warnings);
+  let rowEls=elementChildren(node).filter(e=>e.tagName==="DIV");
+  const loose=elementChildren(node).filter(e=>e.tagName!=="DIV");
+  if(loose.length)warnings.add("Há elementos soltos dentro da seção \""+s.name+"\" fora da linha verde; eles serão agrupados numa linha/coluna.");
+  if(!rowEls.length&&loose.length)rowEls=[node];
+  s.rows=rowEls.map((rowEl,ri)=>{
+   const oldR=oldS&&oldS.rows[ri];
+   const r=oldR?JSON.parse(JSON.stringify(oldR)):{id:uid(),cols:[]};
+   if(rowEl!==node){applyBoxFromStyle(r,rowEl,"row",warnings);
+    const rst=styleMap(rowEl);
+    if(rst["align-items"])r.alignItems=rst["align-items"];}
+   let colEls=rowEl===node?[node]:elementChildren(rowEl).filter(e=>e.tagName==="DIV");
+   const looseInRow=rowEl===node?[]:elementChildren(rowEl).filter(e=>e.tagName!=="DIV");
+   if(looseInRow.length){warnings.add("Há elementos soltos na linha verde fora de coluna; eles serão agrupados numa coluna.");colEls=[rowEl]}
+   if(!colEls.length)colEls=[rowEl];
+   r.cols=colEls.map((colEl,ci)=>{
+    const oldC=oldR&&oldR.cols[ci];
+    const c=oldC?JSON.parse(JSON.stringify(oldC)):{id:uid(),modules:[]};
+    if(colEl!==rowEl&&colEl!==node){
+     applyBoxFromStyle(c,colEl,"col",warnings);
+     const cst=styleMap(colEl);
+     if(cst["min-width"])c.minWidth=pxNum(cst["min-width"])||c.minWidth;
+     if(cst.flex){const fm=/([\d.]+)%/.exec(cst.flex);if(fm)c.width=+fm[1]}
+    }
+    /* agrupa os módulos pelos comentários <!-- Módulo: ... --> */
+    const groups=[];let current=null;
+    for(const child of colEl.childNodes){
+     if(child.nodeType===8&&/Módulo:/.test(child.textContent)){current=[];groups.push(current);continue}
+     if(child.nodeType!==1)continue;
+     if(colEl===rowEl&&child.tagName==="DIV"&&child!==colEl&&groups.length===0&&looseInRow.length===0){
+      /* linha sem colunas reconhecíveis: trata cada div como módulo */
+     }
+     if(!current){current=[];groups.push(current)}
+     const last=current[current.length-1];
+     if(last&&last.classList&&last.classList.contains("accordion-item")
+        &&child.classList&&child.classList.contains("accordion-item")
+        &&!groups._commented){current.push(child)}
+     else if(current.length&&!(last&&last.classList&&last.classList.contains("accordion-item")
+        &&child.classList&&child.classList.contains("accordion-item"))){
+      current=[child];groups.push(current);
+     }else current.push(child);
+    }
+    c.modules=groups.map(g=>{
+     const parsed=parseModuleGroup(g,oldModules[moduleIndex],warnings);
+     moduleIndex++;
+     return parsed;
+    }).filter(Boolean);
+    return c;
+   });
+   return r;
+  });
+  sections.push(s);
+ }
+ if(!sections.length)return{errors:["Não encontrei nenhuma <section> no código. Sem seção, não há o que aplicar sem apagar a página."],warnings:[...warnings]};
+ if(sections.length<old.sections.length)
+  warnings.add("O código tem "+sections.length+" seção(ões) e a página tinha "+old.sections.length+": aplicar apaga a(s) seção(ões) que faltam.");
+ if(moduleIndex<oldModules.length)
+  warnings.add("O código tem "+moduleIndex+" módulo(s) reconhecível(is) e a página tinha "+oldModules.length+": aplicar apaga o que faltar.");
+ return{errors:[],warnings:[...warnings],title:doc.title||old.title,sections};
+}
+function renderCodeLines(){
+ const ed=$("#codeEditor"),gutter=$("#codeLines");if(!ed||!gutter)return;
+ const count=ed.value.split("\n").length;
+ const target=codeSession?codeSession.target:null;
+ let html="";
+ for(let i=1;i<=count;i++)html+=`<span class="${target&&(i===target||i===target+1)?"hl":""}">${i}</span>`;
+ gutter.innerHTML=html;gutter.scrollTop=ed.scrollTop;
+}
+function codeMsg(text,kind){
+ const el=$("#codeMsg");if(!el)return;
+ el.hidden=!text;el.textContent=text||"";
+ el.className=kind?"code-msg "+kind:"code-msg";
+}
+function updateCodeButtons(){
+ const ed=$("#codeEditor");if(!ed||!codeSession)return;
+ const dirty=ed.value!==codeSession.lastApplied;
+ $("#undoCodeBtn").disabled=!dirty&&!undoStack.length;
+ $("#restoreCodeBtn").disabled=ed.value===codeSession.original&&!codeSession.applied;
+}
+function setCodeEditorValue(value,focusTarget){
+ const ed=$("#codeEditor");ed.value=value;renderCodeLines();updateCodeButtons();
+ if(focusTarget&&codeSession&&codeSession.target){
+  const lines=value.split("\n");
+  let start=0;for(let i=0;i<codeSession.target-1&&i<lines.length;i++)start+=lines[i].length+1;
+  const end=start+(lines[codeSession.target-1]||"").length
+   +1+(lines[codeSession.target]||"").length;
+  ed.focus();ed.setSelectionRange(start,Math.min(end,value.length));
+  const lineHeight=parseFloat(getComputedStyle(ed).lineHeight)||20;
+  ed.scrollTop=Math.max(0,(codeSession.target-4)*lineHeight);
+  $("#codeLines").scrollTop=ed.scrollTop;
+ }
+}
 function openCode(kind,id){
  const code=exportedFile(project.current);
  const{map}=pageHTML(project.current);
  const target=id&&map[id]?map[id]+EXPORT_HEADER_LINES:null;
+ codeSession={original:code,lastApplied:code,target,applied:false,warnFor:null,
+  originalFile:JSON.stringify(file()),fileName:project.current};
  $("#codeTitle").textContent="Código gerado · "+project.current;
- $("#codeHint").textContent=target
-  ?"O trecho do elemento selecionado está destacado, a partir da linha "+target+"."
-  :"Código completo do arquivo "+project.current+". Selecione um elemento e use Ver no código para ir direto ao trecho dele.";
- $("#codeView").innerHTML=code.split("\n").map((l,i)=>
-  `<span class="code-line ${target&&i+1>=target&&i+1<=target+1?"hl":""}" data-line="${i+1}"><span class="ln">${i+1}</span>${esc(l)||" "}</span>`).join("");
+ $("#codeHint").textContent=(target
+  ?"O trecho do elemento selecionado está destacado, a partir da linha "+target+". "
+  :"Código completo do arquivo "+project.current+". ")
+  +"Você pode editar direto aqui: Aplicar relê o código para a página, Restaurar volta ao código de antes de abrir e Desfazer desfaz.";
+ codeMsg("");
+ $("#applyCodeBtn").textContent="Aplicar";
  const d=$("#codeDialog");if(!d.open)d.showModal();
- if(target){const el=$("#codeView").querySelector(`[data-line="${target}"]`);
-  if(el)setTimeout(()=>el.scrollIntoView({block:"center"}),30)}
+ setCodeEditorValue(code,true);
 }
 $("#codeBtn").onclick=()=>openCode(selected?.kind,selected?.id);
-$("#closeCodeBtn").onclick=()=>$("#codeDialog").close();
+$("#closeCodeBtn").onclick=()=>{
+ const ed=$("#codeEditor");
+ if(codeSession&&ed.value!==codeSession.lastApplied
+    &&!confirm("Há edição no código que ainda não foi aplicada. Fechar sem aplicar?"))return;
+ $("#codeDialog").close()};
+$("#codeEditor").addEventListener("input",()=>{
+ renderCodeLines();
+ if(codeSession){codeSession.warnFor=null;$("#applyCodeBtn").textContent="Aplicar";codeMsg("")}
+ updateCodeButtons()});
+$("#codeEditor").addEventListener("scroll",e=>{$("#codeLines").scrollTop=e.target.scrollTop});
+$("#codeEditor").addEventListener("keydown",e=>{
+ if(e.key==="Tab"){e.preventDefault();
+  const ed=e.target;const s=ed.selectionStart;
+  ed.setRangeText("  ",s,ed.selectionEnd,"end");
+  ed.dispatchEvent(new Event("input",{bubbles:true}))}});
+$("#applyCodeBtn").onclick=()=>{
+ if(!codeSession)return;
+ const code=$("#codeEditor").value;
+ if(code===codeSession.lastApplied){codeMsg("Nada mudou no código desde a última aplicação.","ok");return}
+ const result=parseEditedCode(code);
+ if(result.errors.length){
+  codeMsg("Não apliquei, o HTML está quebrado: "+result.errors.join(" ")+" Sua edição continua aí para corrigir.","error");
+  return;
+ }
+ if(result.warnings.length&&codeSession.warnFor!==code){
+  codeSession.warnFor=code;
+  $("#applyCodeBtn").textContent="Aplicar mesmo assim";
+  codeMsg("Antes de aplicar, confira o que a releitura simplifica: "+result.warnings.join(" ")
+   +" Se estiver de acordo, clique em Aplicar mesmo assim. Nada foi alterado ainda.","warn");
+  return;
+ }
+ snapshot();
+ const f=project.files[codeSession.fileName]||file();
+ f.title=result.title;f.sections=result.sections;
+ if(selected&&!findSection(selected.id)&&!findRow(selected.id).row
+    &&!findCol(selected.id).col&&!findModule(selected.id).module)selected=null;
+ codeSession.applied=true;codeSession.lastApplied=code;codeSession.warnFor=null;
+ $("#applyCodeBtn").textContent="Aplicar";
+ render();
+ codeMsg("Código aplicado à página. Canvas, salvamento, prévia e exportação já refletem a mudança. Desfazer volta atrás.","ok");
+ updateCodeButtons();
+ toast("Código aplicado.");
+};
+$("#restoreCodeBtn").onclick=()=>{
+ if(!codeSession)return;
+ const f=project.files[codeSession.fileName]||file();
+ if(JSON.stringify(f)!==codeSession.originalFile){
+  snapshot();
+  project.files[codeSession.fileName]=JSON.parse(codeSession.originalFile);
+  selected=null;panelMode={kind:"help"};render();
+ }
+ codeSession.applied=false;codeSession.lastApplied=codeSession.original;codeSession.warnFor=null;
+ $("#applyCodeBtn").textContent="Aplicar";
+ setCodeEditorValue(codeSession.original,true);
+ codeMsg("Código restaurado para o de antes de abrir esta tela. Dá para desfazer a restauração.","ok");
+ updateCodeButtons();
+};
+$("#undoCodeBtn").onclick=()=>{
+ if(!codeSession)return;
+ const ed=$("#codeEditor");
+ if(ed.value!==codeSession.lastApplied){
+  setCodeEditorValue(codeSession.lastApplied,false);
+  codeMsg("Edição não aplicada desfeita.","ok");updateCodeButtons();return;
+ }
+ if(!undoStack.length)return;
+ doUndo();
+ const code=exportedFile(project.current);
+ codeSession.lastApplied=code;
+ codeSession.applied=code!==codeSession.original;
+ setCodeEditorValue(code,false);
+ codeMsg("Desfeito. O código acima é o da página agora.","ok");
+ updateCodeButtons();
+};
 const EXPORT_CSS=`body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color:#17202b}
 .menu-module{display:flex;flex-wrap:wrap;justify-content:flex-end}
 .menu-module a{color:inherit;text-decoration:none;font-weight:500}
 .menu-module a:hover{text-decoration:underline;text-underline-offset:5px}
-.logo-wrap{display:inline-flex;align-items:center}.logo-module{display:block;max-width:100%;object-fit:contain}.logo-text{letter-spacing:-.01em}
+.logo-wrap{display:flex;align-items:center}.logo-module{display:block;max-width:100%;object-fit:contain}.logo-text{letter-spacing:-.01em}
 .btn-module{display:inline-block;background:#034694;color:#fff;padding:11px 20px;border-radius:8px;text-decoration:none;font-weight:700;transition:filter .15s ease}
 .btn-module:hover{filter:brightness(1.12)}
 .img-module{max-width:100%;border-radius:10px;display:block}

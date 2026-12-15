@@ -44,7 +44,7 @@ button:hover{border-color:var(--blue)}button.primary{background:var(--blue);colo
 [contenteditable="true"]:focus{outline:2px solid var(--blue);outline-offset:3px}
 .menu-module{display:flex;flex-wrap:wrap;justify-content:flex-end}
 .menu-module a{color:inherit;text-decoration:none;font-weight:500}
-.logo-wrap{display:inline-flex;align-items:center;cursor:pointer}
+.logo-wrap{display:flex;align-items:center;cursor:pointer}
 .logo-module{display:block;max-width:100%;object-fit:contain}
 .logo-text{letter-spacing:-.01em;line-height:1.15}
 .btn-module{display:inline-block;background:var(--blue);color:#fff;padding:11px 20px;border-radius:8px;text-decoration:none;font-weight:700}
@@ -175,3 +175,21 @@ button:disabled:hover{border-color:var(--line)}
 .menu-module a:hover{text-decoration:underline;text-underline-offset:5px}
 .btn-module{transition:filter .15s ease;white-space:nowrap}
 .btn-module:hover{filter:brightness(1.12)}
+
+/* v0.1.10: logo alinhável de verdade e código gerado editável */
+.logo-wrap{display:flex;align-items:center;width:100%}
+#codeDialog{width:min(920px,96vw)}
+.code-editor-wrap{display:flex;background:#101826;border-radius:10px;overflow:hidden;max-height:62vh}
+#codeLines{flex:none;padding:14px 8px 14px 12px;overflow:hidden;text-align:right;
+  font:13px/1.55 ui-monospace,Menlo,Consolas,monospace;color:#7d93ad;user-select:none;background:#0c1320}
+#codeLines span{display:block;padding:0 4px;border-radius:4px}
+#codeLines span.hl{background:#034694;color:#fff}
+#codeEditor{flex:1;min-width:0;min-height:340px;max-height:62vh;resize:vertical;border:0;outline:none;
+  background:#101826;color:#dbe7f5;padding:14px;white-space:pre;overflow:auto;
+  font:13px/1.55 ui-monospace,Menlo,Consolas,monospace}
+.code-msg{border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.5;margin:12px 0 0}
+.code-msg.error{background:#fdecec;color:#8c1d18;border:1px solid #f2b8b5}
+.code-msg.warn{background:#fff4cc;color:#6b5410;border:1px solid #e5cf7a}
+.code-msg.ok{background:#e7f6ec;color:#14532d;border:1px solid #a7dcb5}
+.code-actions{align-items:center;flex-wrap:wrap}
+.code-actions .spacer{flex:1}
